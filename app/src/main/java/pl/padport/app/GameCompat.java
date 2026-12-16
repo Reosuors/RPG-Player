@@ -18,7 +18,43 @@ final class GameCompat {
     private static final Pattern FOSSIL_FIRST=Pattern.compile(
         "\\$plugins\\s*=\\s*\\[\\s*\\{\\s*\"name\"\\s*:\\s*\"FOSSIL\"\\s*,\\s*\"status\"\\s*:\\s*true");
 
+    private static final Pattern SRD_NW_VERSION = Pattern.compile(
+        "(?<![\\w$.])process\\s*\\.\\s*versions\\s*\\[\\s*(['\"])node-webkit\\1\\s*\\](?=\\s*>=)");
+    private static final String SRD_GUARDED_VERSION = "((typeof process === 'object' && process && process.versions)"
+        + " ? process.versions['node-webkit'] : undefined)";
+    private static final String SRD_SUPER_TOOLS = "js/plugins/srd_supertoolsengine.js";
+    private static final String DREAMX_OPTIONS = "js/plugins/dreamx_options.js";
+    private static final int MAX_PATCH_PLUGIN = 2 * 1024 * 1024;
+
     private GameCompat(){}
+
+    /** Returns null when a normal asset response (and its real HTTP status) is needed. */
+    static byte[] plugin(GameSource source, String path, java.util.function.Supplier<String> dreamXShim) {
+        if (source == null || !"MV".equals(source.engine) || !patchesPlugin(path)) return null;
+        GameSource.Entry entry=source.entry(path);
+        if(entry==null || entry.size()>MAX_PATCH_PLUGIN)return null;
+        try{
+            String code=new String(source.read(path,MAX_PATCH_PLUGIN),StandardCharsets.UTF_8);
+            String fixed=rewritePlugin(path,code,dreamXShim);
+            return fixed.equals(code)?null:fixed.getBytes(StandardCharsets.UTF_8);
+        }catch(IOException e){return null;}
+    }
+
+    static boolean patchesPlugin(String path) {
+        String key=path.toLowerCase(Locale.ROOT);
+        return key.equals(SRD_SUPER_TOOLS)||key.equals(DREAMX_OPTIONS);
+    }
+
+    static String rewritePlugin(String path,String code,java.util.function.Supplier<String> dreamXShim){
+        switch(path.toLowerCase(Locale.ROOT)){
+            case SRD_SUPER_TOOLS:
+                return SRD_NW_VERSION.matcher(code).replaceAll(java.util.regex.Matcher.quoteReplacement(SRD_GUARDED_VERSION));
+            case DREAMX_OPTIONS:
+                String shim=dreamXShim.get();
+                return shim==null||shim.isEmpty()?code:code+"\n"+shim+"\n";
+            default:return code;
+        }
+    }
 
     static String profile(String title,String engine){
         if("MZ".equals(engine)&&title!=null&&"welcome to elderfield".equalsIgnoreCase(title.trim()))return ELDERFIELD;

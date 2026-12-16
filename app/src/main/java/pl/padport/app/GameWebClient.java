@@ -76,6 +76,11 @@ final class GameWebClient extends WebViewClient {
             if(source==null) return error(404,"Not found",path);
             GameSource.Entry entry=source.entry(path);
             if(entry==null) return error(404,"Not found",path);
+            byte[] compatible=GameCompat.plugin(source,path,()->{
+                try {return new String(asset("dreamx-options-compat.js"),StandardCharsets.UTF_8);}
+                catch(IOException e){return null;}
+            });
+            if(compatible!=null)return bytes("application/javascript",compatible);
             String rangeHeader=null;
             for(var h:request.getRequestHeaders().entrySet()) if(h.getKey().equalsIgnoreCase("Range")) rangeHeader=h.getValue();
             Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");

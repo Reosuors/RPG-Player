@@ -28,6 +28,20 @@ public class GameCompatTest {
         String custom="<script src=\"js/boot.js\"></script>";
         assertEquals(custom,GameCompat.fossilEntry(custom,FOSSIL_FIRST));
     }
+    @Test public void srdVersionProbeIsGuardedOnlyInKnownPlugin(){
+        String code="if(process.versions['node-webkit'] >= \"0.13.0\"){}\nconst nw=process . versions[\"node-webkit\"] >= \"0.13.0\";\nvar name=process.mainModule.filename;";
+        String rewritten=GameCompat.rewritePlugin("js/plugins/SRD_SuperToolsEngine.js",code,()->null);
+        assertEquals(2,rewritten.split("typeof process",-1).length-1);
+        assertTrue(rewritten.contains("process.mainModule.filename"));
+        assertEquals(code,GameCompat.rewritePlugin("js/plugins/other.js",code,()->"ignored"));
+        assertEquals(code,GameCompat.rewritePlugin("outside/js/plugins/SRD_SuperToolsEngine.js",code,()->null));
+    }
+    @Test public void onlyDreamXReceivesItsPostlude(){
+        assertEquals("code\nshim\n",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",()->"shim"));
+        assertEquals("code",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",()->null));
+        assertEquals("code",GameCompat.rewritePlugin("data/CustomOptions.json","code",()->"shim"));
+    }
+
     /** ELDERFIELD_GAME=<folder>: PadPort's page must equal the FOSSILindex.html that FOSSIL writes under NW.js. */
     @Test public void realGameMatchesFossilGeneratedPage() throws Exception {
         String game=System.getenv("ELDERFIELD_GAME");
