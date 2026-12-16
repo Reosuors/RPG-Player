@@ -20,12 +20,14 @@ import zipfile
 from pathlib import Path
 from bootstrap import ROOT, TOOLS, download
 
-URL = "https://github.com/BookerRues9/mkxp-z-android-reworked/releases/download/v1.0.0/unsigned-release.apk"
-SHA256 = "e8bc82724dcb822c7f00e11df0b932c4a8d3a7b9167e28e129fc34f3d246b600"
+# Release 1.0.2 (v1.0.0 was removed upstream); the archive is kept cached
+# under tools/rgss because the upstream download URL no longer resolves.
+URL = "https://github.com/BookerRues9/mkxp-z-android-reworked/releases/tag/1.0.2"
+SHA256 = "3f330963902487ad1aebdebcc343dc4aa48991d87dec6e3cbd6d22295fe35c67"
 ABI = "arm64-v8a"
 LIBS = ("libSDL2.so", "libSDL2_image.so", "libSDL2_sound.so", "libSDL2_ttf.so",
-        "libc++_shared.so", "libmkxp-z.so", "libopenal.so", "libruby.so")
-ARCHIVE = TOOLS / "rgss" / "mkxpz-v1.0.0.apk"
+        "libmkxp-z.so", "libopenal.so", "libruby.so")
+ARCHIVE = TOOLS / "rgss" / "mkxpz-1.0.2.apk"
 
 # Length-preserving fixes of GLSL sources embedded in libmkxp-z.so (from
 # mkxp-z shader/common.h and shader/tilemap.vert). On real GPUs (e.g. Adreno 740
@@ -34,12 +36,11 @@ ARCHIVE = TOOLS / "rgss" / "mkxpz-v1.0.0.apk"
 # emulator computes everything in 32 bits and hides the problem. The tilemap
 # shader also indexed its 7-element autotile array out of bounds for ordinary
 # tiles (undefined behaviour on real drivers).
-PATCH_VERSION = "shaders-1"
+# Release 1.0.2 already carries the other two fixes (no lowp ints; atIndex is
+# clamped to nAutotiles-1 upstream), so only the mediump precision fix remains.
+PATCH_VERSION = "shaders-2"
 PATCHES = (
     (b"precision mediump float;", b"precision highp   float;", 1),
-    (b"    lowp int atIndex = int(tex.y / autotileH);",
-     b"    int atIndex=int(min(tex.y/autotileH,6.0));".ljust(46), 1),
-    (b"lowp int", b"     int", 5),
 )
 
 
@@ -68,7 +69,7 @@ def fetch() -> Path:
     if stamp.is_file() and stamp.read_text().strip() == expected and all((TARGET / lib).is_file() for lib in LIBS):
         return TARGET
     if not ARCHIVE.is_file() or sha256(ARCHIVE) != SHA256:
-        download(URL, ARCHIVE)
+        raise SystemExit("archive missing and upstream URL is dead: " + str(ARCHIVE))
     if sha256(ARCHIVE) != SHA256:
         raise ValueError("RGSS engine checksum mismatch: " + str(ARCHIVE))
     if TARGET.exists():

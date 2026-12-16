@@ -140,23 +140,28 @@ public class PlayerActivity extends LocalizedActivity {
     private void pauseGame(){if(dualScreen!=null)dualScreen.pause();js("if(window.LookOutsideDual)LookOutsideDual.disable();if(window.FearHungerDual)FearHungerDual.disable();if(window.ElderfieldDual)ElderfieldDual.disable()");menuHandler.removeCallbacks(hideMenuButton);touchingScreen=false;if(virtualControls!=null)virtualControls.suspend();if(controllers!=null)controllers.clear(true);js("PadPort.pause()");if(web!=null)web.onPause();}
     private void resumeGame(){if(controllers!=null)controllers.clear(false);if(web!=null){web.onResume();js("PadPort.resume()");web.requestFocus();immersive();refreshVirtualController();showMenuButton();if(dualScreen!=null)dualScreen.resume();}}
     private void refreshVirtualController(){
-        if(virtualControls!=null)virtualControls.configure(VirtualControllerSettings.enabled(this),foreground&&menu==null&&hasWindowFocus());
+        if(virtualControls!=null){
+            virtualControls.setGameId(source!=null?source.id:null);
+            virtualControls.reloadLayout();
+            virtualControls.configure(VirtualControllerSettings.enabled(this),foreground&&menu==null&&hasWindowFocus());
+        }
     }
     private void openMenu(){
         if(web==null || menu!=null)return;
         pauseGame();
         String[] options=source==null?new String[]{getString(R.string.back_to_test),getString(R.string.controller_mapping),getString(R.string.diagnostics_copy_log),getString(R.string.close_tester)}
-            :new String[]{getString(R.string.back_to_game),getString(R.string.controller_mapping),getString(R.string.export_saves),getString(R.string.import_saves),getString(R.string.diagnostics_copy_log),getString(R.string.back_to_library)};
+            :new String[]{getString(R.string.back_to_game),getString(R.string.controller_mapping),getString(R.string.customize_touch_controls),getString(R.string.export_saves),getString(R.string.import_saves),getString(R.string.diagnostics_copy_log),getString(R.string.back_to_library)};
         LinearLayout settings=Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this,enabled->refreshVirtualController()));
         if(source!=null)settings.addView(DisplayRate.checkbox(this));
         if(source!=null)settings.addView(DualScreenOptions.controls(this,Library.get(this,source.id),()->{}));
         menu=Ui.menuDialog(this,source==null?getString(R.string.controller_tester):source.title,options,settings,(dialog,n)->{
             if(n==1)startActivity(new Intent(this,ControllerActivity.class));
-            else if(source!=null && n==2){exporting=true;js("PadPort.exportSaves()");}
-            else if(source!=null && n==3){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);}
-            else if(n==(source==null?2:4))showLog();
-            else if(n==(source==null?3:5))finish();
+            else if(source!=null && n==2)startActivity(new Intent(this,PadLayoutEditorActivity.class).putExtra("game",source.id));
+            else if(source!=null && n==3){exporting=true;js("PadPort.exportSaves()");}
+            else if(source!=null && n==4){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);}
+            else if(n==(source==null?2:5))showLog();
+            else if(n==(source==null?3:6))finish();
         });
         menu.setOnDismissListener(d->{menu=null;if(foreground&&!isFinishing())resumeGame();});menu.show();
     }

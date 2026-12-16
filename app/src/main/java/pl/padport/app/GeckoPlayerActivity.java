@@ -311,8 +311,11 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     private void refreshVirtualController() {
-        if (virtualControls != null)
+        if (virtualControls != null) {
+            virtualControls.setGameId(source != null ? source.id : null);
+            virtualControls.reloadLayout();
             virtualControls.configure(VirtualControllerSettings.enabled(this), foreground && menu == null && hasWindowFocus());
+        }
     }
 
     private void pauseGame() {
@@ -342,7 +345,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private void openMenu() {
         if (menu != null || source == null || session == null) return;
         pauseGame();
-        String[] items = {getString(R.string.back_to_game), getString(R.string.controller_mapping), getString(R.string.export_saves),
+        String[] items = {getString(R.string.back_to_game), getString(R.string.controller_mapping), getString(R.string.customize_touch_controls), getString(R.string.export_saves),
             getString(R.string.import_saves), getString(R.string.diagnostics_copy_log), getString(R.string.back_to_library)};
         LinearLayout settings = Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this, enabled -> refreshVirtualController()));
@@ -350,13 +353,14 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         settings.addView(DualScreenOptions.controls(this, Library.get(this, source.id), () -> {}));
         menu = Ui.menuDialog(this, source.title + " · GeckoView", items, settings, (d, n) -> {
             if (n == 1) startActivity(new Intent(this, ControllerActivity.class));
-            else if (n == 2) { exporting = true; if (server != null) server.command("exportSaves"); }
-            else if (n == 3) {
+            else if (n == 2) startActivity(new Intent(this, PadLayoutEditorActivity.class).putExtra("game", source.id));
+            else if (n == 3) { exporting = true; if (server != null) server.command("exportSaves"); }
+            else if (n == 4) {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
                 startActivityForResult(i, IMPORT);
             }
-            else if (n == 4) showLog();
-            else if (n == 5) finish();
+            else if (n == 5) showLog();
+            else if (n == 6) finish();
         });
         menu.setOnDismissListener(d -> { menu = null; if (foreground && !isFinishing()) resumeGame(); });
         menu.show();

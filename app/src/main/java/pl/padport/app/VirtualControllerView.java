@@ -9,16 +9,33 @@ import android.view.View;
 
 /** Transparent multitouch overlay; gestures starting outside its controls pass to the game. */
 final class VirtualControllerView extends View {
+    /** When set, all touches go to the delegate instead of driving the pad (layout editor). */
+    interface TouchDelegate{boolean onTouch(MotionEvent event);}
     private final ControllerHub hub;
     private final VirtualPadState state;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private VirtualPadLayout layout;
+    private String gameId;
+    private PadLayoutConfig override;
+    private TouchDelegate delegate;
 
     VirtualControllerView(Context context,ControllerHub hub){
         super(context);this.hub=hub;state=hub.virtualPad;
         setAlpha(VirtualControllerSettings.alpha(context));
         setFocusable(false);setContentDescription(context.getString(R.string.virtual_controller_name));
         setVisibility(GONE);
+    }
+    void setGameId(String id){gameId=id;}
+    /** Live config used instead of the stored one, for the layout editor. */
+    void setConfigOverride(PadLayoutConfig config){override=config;reloadLayout();}
+    void setTouchDelegate(TouchDelegate value){delegate=value;}
+    VirtualPadLayout layout(){return layout;}
+    void reloadLayout(){
+        if(getWidth()>0&&getHeight()>0){
+            layout=new VirtualPadLayout(getWidth(),getHeight(),getResources().getDisplayMetrics().density,
+                override!=null?override:PadLayoutConfig.load(getContext(),gameId));
+            invalidate();
+        }
     }
     void configure(boolean enabled,boolean interactive){
         setAlpha(VirtualControllerSettings.alpha(getContext()));
@@ -28,12 +45,14 @@ final class VirtualControllerView extends View {
     void suspend(){state.paused(true);hub.virtualChanged();invalidate();}
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){
         super.onSizeChanged(w,h,oldw,oldh);
-        state.clear();layout=new VirtualPadLayout(w,h,getResources().getDisplayMetrics().density);
+        state.clear();layout=new VirtualPadLayout(w,h,getResources().getDisplayMetrics().density,
+            override!=null?override:PadLayoutConfig.load(getContext(),gameId));
         hub.virtualChanged();
     }
     @Override protected void onDetachedFromWindow(){state.clear();hub.virtualChanged();super.onDetachedFromWindow();}
 
     @Override public boolean onTouchEvent(MotionEvent event){
+        if(delegate!=null)return delegate.onTouch(event);
         if(layout==null||!state.enabled())return false;
         int action=event.getActionMasked(),at=event.getActionIndex();
         int before=state.buttons();
@@ -59,12 +78,13 @@ final class VirtualControllerView extends View {
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);if(layout==null)return;
         float u=layout.unit,cx=layout.dpadX,cy=layout.dpadY,r=layout.dpadRadius;
+        float a=r/66f; // arrow geometry follows the dpad scale
         paint.setStyle(Paint.Style.FILL);paint.setColor(0x33000000);
-        canvas.drawRoundRect(cx-r,cy-r,cx+r,cy+r,16*u,16*u,paint);
-        drawButton(canvas,new VirtualPadLayout.Button("↑",12,cx-21*u,cy-64*u,cx+21*u,cy-22*u,false),u);
-        drawButton(canvas,new VirtualPadLayout.Button("↓",13,cx-21*u,cy+22*u,cx+21*u,cy+64*u,false),u);
-        drawButton(canvas,new VirtualPadLayout.Button("←",14,cx-64*u,cy-21*u,cx-22*u,cy+21*u,false),u);
-        drawButton(canvas,new VirtualPadLayout.Button("→",15,cx+22*u,cy-21*u,cx+64*u,cy+21*u,false),u);
+        canvas.drawRoundRect(cx-r,cy-r,cx+r,cy+r,16*a,16*a,paint);
+        drawButton(canvas,new VirtualPadLayout.Button("↑",12,cx-21*a,cy-64*a,cx+21*a,cy-22*a,false),u);
+        drawButton(canvas,new VirtualPadLayout.Button("↓",13,cx-21*a,cy+22*a,cx+21*a,cy+64*a,false),u);
+        drawButton(canvas,new VirtualPadLayout.Button("←",14,cx-64*a,cy-21*a,cx-22*a,cy+21*a,false),u);
+        drawButton(canvas,new VirtualPadLayout.Button("→",15,cx+22*a,cy-21*a,cx+64*a,cy+21*a,false),u);
         for(VirtualPadLayout.Button button:layout.buttons)drawButton(canvas,button,u);
     }
     private void drawButton(Canvas canvas,VirtualPadLayout.Button button,float unit){

@@ -12,7 +12,7 @@
     <string name="dual_screen_question">A second display is available. Enable the dual-screen interface for %1$s? %2$s You can change this later in the game menu.</string>
     <string name="dual_screen_enable">Enable</string>
     <string name="dual_screen_not_now">Not now</string>
-    <string name="app_name" translatable="false">PadPort</string>
+    <string name="app_name">PadPort</string>
     <!-- Resolved alongside native text, so WebView uses Android's chosen language. -->
     <string name="ui_language">en</string>
     <string name="tagline">Play RPG Maker games on Android!</string>
@@ -156,4 +156,17 @@
     <string name="controller_section_touch">On-screen controller</string>
     <string name="controller_section_mapping">Button mapping</string>
     <string name="last_played_now">Played just now</string>
+    <string name="customize_touch_controls">Customize touch buttons</string>
+    <string name="edit_default_touch_layout">Edit default touch layout…</string>
+    <string name="pad_editor_done">Done</string>
+    <string name="pad_editor_save">Save</string>
+    <string name="pad_editor_reset">Reset</string>
+    <string name="pad_editor_reset_done">Back to the built-in layout.</string>
+    <string name="pad_editor_saved_game">Layout saved for this game.</string>
+    <string name="pad_editor_saved_default">Default layout saved.</string>
+    <string name="pad_editor_none">Tap a button to select it</string>
+    <string name="pad_editor_selected">Selected: %1$s</string>
+    <string name="pad_editor_size">Button size: %1$d%%</string>
+    <string name="pad_editor_hint_game">Drag a button to move it; select one and use the slider to resize it. Saved for this game only.</string>
+    <string name="pad_editor_hint_default">Drag a button to move it; select one and use the slider to resize it. Default for games without their own layout.</string>
 </resources>

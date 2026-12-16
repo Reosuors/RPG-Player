@@ -9,6 +9,7 @@
     <application android:label="@string/app_name" android:icon="@mipmap/ic_padport"
         android:roundIcon="@mipmap/ic_padport"
         android:theme="@style/AppTheme" android:allowBackup="false"
+        android:supportsRtl="true"
         android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
         <activity android:name=".PlayerActivity" android:exported="false"
             android:screenOrientation="sensorLandscape"
@@ -27,6 +28,10 @@
             android:resizeableActivity="true" />
         <activity android:name=".ControllerActivity" android:exported="false"
             android:configChanges="keyboard|keyboardHidden|navigation" />
+        <!-- Drag-and-resize editor for the on-screen controller layout. -->
+        <activity android:name=".PadLayoutEditorActivity" android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode" />
         <activity android:name=".MainActivity" android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="keyboard|keyboardHidden|navigation">

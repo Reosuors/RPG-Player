@@ -33,6 +33,7 @@ public class ControllerActivity extends LocalizedActivity {
         LinearLayout touch=Ui.card(this);
         touch.addView(VirtualControllerSettings.checkbox(this,enabled->{}));
         touch.addView(VirtualControllerSettings.transparencyControl(this));
+        touch.addView(Ui.button(this,R.string.edit_default_touch_layout,()->startActivity(new Intent(this,PadLayoutEditorActivity.class))));
         touch.addView(Ui.text(this,R.string.virtual_controller_hint,13,Ui.META));
         root.addView(Ui.label(this,R.string.controller_section_touch));root.addView(touch);
 

@@ -24,7 +24,10 @@ android {
 
 tasks.register('checkRgssEngine') {
     doLast {
-        if (!file('src/main/jniLibs/arm64-v8a/libmkxp-z.so').exists())
+        // -PskipRgssCheck is only for x86 emulator test builds, where all
+        // .so files are excluded from the package anyway. Ship builds must
+        // never pass it: the arm64 APK must carry the real engine.
+        if (!project.hasProperty('skipRgssCheck') && !file('src/main/jniLibs/arm64-v8a/libmkxp-z.so').exists())
             throw new GradleException('RGSS engine missing: run python tools/fetch_rgss_engine.py')
     }
 }
