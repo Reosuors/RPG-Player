@@ -56,7 +56,8 @@ final class GameEngine {
             catch(AtomicMoveNotSupportedException e){Files.move(tmp,file.toPath(),StandardCopyOption.REPLACE_EXISTING);}
         }finally{Files.deleteIfExists(tmp);}
     }
-    static boolean isWebGame(JSONObject game){return game!=null&&!game.has("exec");}
+    static boolean isClassicGame(JSONObject game){return game!=null&&GameSource.CLASSIC.equals(game.optString("engine"));}
+    static boolean isWebGame(JSONObject game){return game!=null&&!game.has("exec")&&!isClassicGame(game);}
     static boolean useGecko(Context context,JSONObject game){
         if(!isWebGame(game)||!geckoSupported())return false;
         try{return GECKO.equals(read(file(context,game.optString("id"))));}
@@ -64,6 +65,7 @@ final class GameEngine {
     }
     /** Activity that runs this library entry. */
     static Class<?> player(Context context,JSONObject game){
+        if(isClassicGame(game))return org.easyrpg.player.player.EasyRpgPlayerActivity.class;
         if(!isWebGame(game))return RgssActivity.class;
         return useGecko(context,game)?GeckoPlayerActivity.class:PlayerActivity.class;
     }

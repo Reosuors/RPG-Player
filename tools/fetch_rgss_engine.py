@@ -1,16 +1,5 @@
-"""Fetch the prebuilt RGSS engine (mkxp-z for Android) used for RPG Maker XP/VX/VX Ace.
-
-The native libraries come from the public GitHub release of
-https://github.com/BookerRues9/mkxp-z-android-reworked (tag v1.0.0, built by
-GitHub Actions from commit 0828373e0ad65402eced54e6b45645fceacf6bea). The
-archive is verified by SHA-256 and only lib/arm64-v8a/*.so is extracted into
-app/src/main/jniLibs (not kept in version control). The matching SDL 2.26.3
-Java glue lives in app/src/main/java/org/libsdl/app.
-
-Licences: mkxp-z GPL-2.0-or-later, Ruby (Ruby/BSD-2-Clause), SDL2 & SDL_* (zlib),
-OpenAL Soft (LGPL-2.1-or-later), OpenSSL 3 (Apache-2.0), libc++ (Apache-2.0 WITH
-LLVM-exception). Distribute the resulting APK under GPL-3.0-or-later together
-with the corresponding source (see app/src/main/assets/rgss/NOTICE.txt).
+"""Fetch the prebuilt mkxp-z 1.0.2 Android engine and apply the shader precision fix.
+See app/src/main/assets/rgss/NOTICE.txt for the source and licenses.
 """
 from __future__ import annotations
 import hashlib
@@ -20,9 +9,7 @@ import zipfile
 from pathlib import Path
 from bootstrap import ROOT, TOOLS, download
 
-# Release 1.0.2 (v1.0.0 was removed upstream); the archive is kept cached
-# under tools/rgss because the upstream download URL no longer resolves.
-URL = "https://github.com/BookerRues9/mkxp-z-android-reworked/releases/tag/1.0.2"
+URL = "https://github.com/BookerRues9/mkxp-z-android-reworked/releases/download/1.0.2/mkxp-z-0.3.0-arm64-v8a-release.apk"
 SHA256 = "3f330963902487ad1aebdebcc343dc4aa48991d87dec6e3cbd6d22295fe35c67"
 ABI = "arm64-v8a"
 LIBS = ("libSDL2.so", "libSDL2_image.so", "libSDL2_sound.so", "libSDL2_ttf.so",
@@ -69,7 +56,7 @@ def fetch() -> Path:
     if stamp.is_file() and stamp.read_text().strip() == expected and all((TARGET / lib).is_file() for lib in LIBS):
         return TARGET
     if not ARCHIVE.is_file() or sha256(ARCHIVE) != SHA256:
-        raise SystemExit("archive missing and upstream URL is dead: " + str(ARCHIVE))
+        download(URL, ARCHIVE)
     if sha256(ARCHIVE) != SHA256:
         raise ValueError("RGSS engine checksum mismatch: " + str(ARCHIVE))
     if TARGET.exists():

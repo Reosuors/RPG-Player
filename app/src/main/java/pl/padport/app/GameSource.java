@@ -25,6 +25,7 @@ final class GameSource {
     /** RPG Maker XP/VX/VX Ace (RGSS): executable base name and RGSS version; null/0 for MV/MZ. */
     String exec;
     int rgss;
+    static final String CLASSIC = "2000/2003";
     final Map<String,Entry> entries=new LinkedHashMap<>();
     final Map<String,String> caseIndex=new HashMap<>();
     record Entry(String documentId,long size) {}
@@ -67,6 +68,13 @@ final class GameSource {
         }
         prefix="";exec=null;rgss=0;
         if(find("index.html")==null && find("www/index.html")==null) {
+            if (hasClassicHeader("RPG_RT.ldb", "LcfDataBase") && hasClassicHeader("RPG_RT.lmt", "LcfMapTree")) {
+                engine=CLASSIC;
+                String treeName=folderName(resolver);
+                title=treeName==null||treeName.trim().isEmpty()?"RPG Maker "+CLASSIC:treeName;
+                saveIndex();
+                return;
+            }
             RgssGame.Info info=RgssGame.detect(new RgssGame.Files(){
                 public Collection<String> paths(){return entries.keySet();}
                 public byte[] read(String path) throws IOException {return GameSource.this.read(path,1024*1024);}
@@ -87,6 +95,14 @@ final class GameSource {
         title=system.optString("gameTitle","RPG Maker "+engine);
         if(title.trim().isEmpty()) title="RPG Maker "+engine;
         saveIndex();
+    }
+    private String folderName(ContentResolver resolver) {
+        String treeName=null;
+        Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+        try(Cursor cursor=resolver.query(root,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)) {
+            if(cursor!=null&&cursor.moveToFirst()) treeName=cursor.getString(0);
+        }
+        return treeName;
     }
     private Entry find(String name) {
         Entry entry=entries.get(name);
@@ -157,6 +173,15 @@ final class GameSource {
         }
         return failed;
     }
+    private boolean hasClassicHeader(String path,String magic) throws IOException {
+        if(find(path)==null)return false;
+        return classicHeader(head(path,magic.length()+1),magic);
+    }
+    static boolean classicHeader(byte[] raw,String magic){
+        return raw.length==magic.length()+1&&raw[0]==magic.length()
+            &&magic.equals(new String(raw,1,magic.length(),StandardCharsets.US_ASCII));
+    }
+    boolean isClassic(){return CLASSIC.equals(engine);}
     boolean isRgss(){return exec!=null;}
     int rgssVersion(){return rgss;}
     private File indexFile() {return new File(context.getFilesDir(),"index-"+id+".json");}
@@ -182,7 +207,7 @@ final class GameSource {
             if(s.caseIndex.containsKey(lower)) s.caseIndex.put(lower,""); else s.caseIndex.put(lower,path);
         }
         // Fail early for revoked folder permissions, instead of leaving a black screen.
-        try(InputStream ignored=s.open(s.isRgss()?s.exec+".ini":"index.html")) { }
+        try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":"index.html")) { }
         return s;
     }
 }

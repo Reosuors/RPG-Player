@@ -28,6 +28,7 @@ final class ArtworkStore {
         if(image!=null){image.recycle();Files.deleteIfExists(file(context,id,".auto.jpg").toPath());}
         if(file(context,id,".none").exists())return null;
         GameSource source=GameSource.restore(context,game);
+        if(source.isClassic())return null; // LCF title artwork is not a web or RGSS asset.
         if(source.isRgss()){
             byte[] title=null;
             try{title=RgssArtwork.titleImage(source);}catch(IOException ignored){/* A plain card is fine. */}

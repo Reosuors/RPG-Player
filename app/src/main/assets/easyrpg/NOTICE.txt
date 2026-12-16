@@ -1,0 +1,12 @@
+EasyRPG Player 0.8.1.1 for Android, GPL-3.0-or-later (see COPYING).
+Source tag: https://github.com/EasyRPG/Player/tree/0.8.1.1
+Source commit: 78328fa29f465315291e161130e6682f69410370
+Official download: https://easyrpg.org/player/downloads/
+
+The libeasyrpg_android.so and SDL2 libraries are taken unchanged from the
+verified Android APK. The SDL file name changes only, not its ELF contents.
+The launcher, custom SDL host, and game-folder integration live in the
+application source. No games or proprietary RPG Maker RTP are included.
+
+The shared SDLControllerManager and SDLAudioManager Java glue is taken from
+EasyRPG 0.8.1.1 (SDL 2.32.6; SDL license: zlib).

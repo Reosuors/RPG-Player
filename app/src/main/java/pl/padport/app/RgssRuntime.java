@@ -20,12 +20,14 @@ import java.util.zip.ZipOutputStream;
 final class RgssRuntime {
     interface Progress { void update(long done, long total); }
 
-    private static final Set<String> SKIPPED = Set.of(".ds_store", "thumbs.db", "desktop.ini");
+    private static final Set<String> SKIPPED = new HashSet<>(Arrays.asList(".ds_store", "thumbs.db", "desktop.ini"));
     final File base, game, saves;
 
-    RgssRuntime(Context context, String id) {
+    RgssRuntime(Context context, String id) { this(context,id,false); }
+
+    RgssRuntime(Context context, String id, boolean classic) {
         if (!id.matches("[0-9a-f]{24}")) throw new IllegalArgumentException("Invalid game identifier");
-        base = new File(context.getFilesDir(), "rgss/" + id);
+        base = new File(context.getFilesDir(), (classic?"easyrpg/":"rgss/") + id);
         game = new File(base, "game");
         saves = new File(base, "saves");
     }
@@ -217,7 +219,7 @@ final class RgssRuntime {
         Files.deleteIfExists(new File(base, "padport_rgss.rb").toPath());
         Files.deleteIfExists(new File(base,"padport_ttm_dual.rb").toPath());
         File companion=new File(base,"companion");
-        for(String name:List.of("control.json","control.json.tmp","state.json","state.json.ruby-tmp"))Files.deleteIfExists(new File(companion,name).toPath());
+        for(String name:Arrays.asList("control.json","control.json.tmp","state.json","state.json.ruby-tmp"))Files.deleteIfExists(new File(companion,name).toPath());
         prune(companion);
         prune(base);
     }

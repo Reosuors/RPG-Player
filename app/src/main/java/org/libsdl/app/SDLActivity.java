@@ -280,6 +280,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     }
 
     // Load the .so
+    protected String expectedSdlVersion() {
+        return SDL_MAJOR_VERSION + "." + SDL_MINOR_VERSION + "." + SDL_MICRO_VERSION;
+    }
+
     public void loadLibraries() {
        for (String lib : getLibraries()) {
           SDL.loadLibrary(lib);
@@ -336,7 +340,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         try {
             loadLibraries();
             mBrokenLibraries = false; /* success */
-        } catch(UnsatisfiedLinkError e) {
+        } catch(LinkageError e) {
             System.err.println(e.getMessage());
             mBrokenLibraries = true;
             errorMsgBrokenLib = e.getMessage();
@@ -347,9 +351,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         if (!mBrokenLibraries) {
-            String expected_version = String.valueOf(SDL_MAJOR_VERSION) + "." +
-                                      String.valueOf(SDL_MINOR_VERSION) + "." +
-                                      String.valueOf(SDL_MICRO_VERSION);
+            String expected_version = expectedSdlVersion();
             String version = nativeGetVersion();
             if (!version.equals(expected_version)) {
                 mBrokenLibraries = true;
@@ -388,6 +390,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         // So we can call stuff from static callbacks
         mSingleton = this;
         SDL.setContext(this);
+        SDLAudioManager.setContext(this);
 
         mClipboardHandler = new SDLClipboardHandler();
 
@@ -611,6 +614,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         SDLActivity.nativeQuit();
 
+        SDLAudioManager.release(this);
         super.onDestroy();
     }
 

@@ -16,7 +16,7 @@
     <!-- Resolved alongside native text, so WebView uses Android's chosen language. -->
     <string name="ui_language">en</string>
     <string name="tagline">Play RPG Maker games on Android!</string>
-    <string name="library_hint">Open an original game folder: RPG Maker MV/MZ (index.html or www) or XP/VX/VX Ace (Game.ini). Your game files stay in place.</string>
+    <string name="library_hint">Open an original game folder: RPG Maker MV/MZ (index.html or www) or XP/VX/VX Ace (Game.ini) or 2000/2003 (RPG_RT.ldb and RPG_RT.lmt). Your game files stay in place.</string>
     <string name="indexing">Indexing files…</string>
     <string name="controllers_button">Controllers · mapping and test</string>
     <string name="empty_library">Your library is empty. Copy the entire game folder to your device, then select it using the button above.</string>
@@ -109,8 +109,8 @@
     <string name="controller_idle">Connect a controller and press a button.</string>
     <string name="axis_event">%1$s · axes %2$s · hat %3$s, %4$s</string>
     <string name="folder_read_error">Unable to read the game folder.</string>
-    <string name="index_missing">No game was found. Select the folder with index.html or www (MV/MZ), or with Game.ini (XP/VX/VX Ace).</string>
-    <string name="unsupported_engine">This folder does not contain an RPG Maker MV/MZ/XP/VX/VX Ace game.</string>
+    <string name="index_missing">No game was found. Select the folder with index.html or www (MV/MZ), with Game.ini (XP/VX/VX Ace), or with RPG_RT.ldb and RPG_RT.lmt (2000/2003).</string>
+    <string name="unsupported_engine">This folder does not contain an RPG Maker MV/MZ/XP/VX/VX Ace/2000/2003 game.</string>
     <string name="engine_gecko_option">Use GeckoView (64-bit engine)</string>
     <string name="engine_gecko_hint">Recommended: more memory for big games. Turn off to use the Android System WebView instead. This setting is saved for this game.</string>
     <string name="engine_switch_title">Change the game engine?</string>
@@ -169,4 +169,5 @@
     <string name="pad_editor_size">Button size: %1$d%%</string>
     <string name="pad_editor_hint_game">Drag a button to move it; select one and use the slider to resize it. Saved for this game only.</string>
     <string name="pad_editor_hint_default">Drag a button to move it; select one and use the slider to resize it. Default for games without their own layout.</string>
+    <string name="classic_wrong_engine">This folder is not an RPG Maker 2000/2003 game (RPG_RT.ldb and RPG_RT.lmt).</string>
 </resources>

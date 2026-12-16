@@ -15,11 +15,11 @@
     <string name="app_name">مشغل RPG</string>
     <string name="ui_language">ar</string>
     <string name="tagline">العب ألعاب RPG Maker على أندرويد!</string>
-    <string name="library_hint">افتح مجلد اللعبة الأصلي: RPG Maker MV/MZ ‏(index.html أو www) أو XP/VX/VX Ace ‏(Game.ini). ملفات لعبتك تبقى في مكانها.</string>
+    <string name="library_hint">افتح مجلد اللعبة الأصلي: RPG Maker MV/MZ ‏(index.html أو www) أو XP/VX/VX Ace ‏(Game.ini) أو 2000/2003 ‏(RPG_RT.ldb وRPG_RT.lmt). ملفات لعبتك تبقى في مكانها.</string>
     <string name="indexing">جارٍ فهرسة الملفات…</string>
     <string name="controllers_button">أدوات التحكم · التعيين والاختبار</string>
     <string name="empty_library">مكتبتك فارغة. انسخ مجلد اللعبة كاملاً إلى جهازك، ثم اختره بالزر في الأعلى.</string>
-    <string name="library_footer">PadPort %1$s — بناء عربي خاص\nالحفظ داخل التطبيق، والتصدير والاستيراد من قائمة التطبيق داخل اللعبة.</string>
+    <string name="library_footer">مشغل RPG %1$s\nالحفظ داخل التطبيق، والتصدير والاستيراد من قائمة التطبيق داخل اللعبة.</string>
     <string name="refresh_game">تحديث الملفات بعد تحديث اللعبة</string>
     <string name="card_artwork">صورة البطاقة…</string>
     <string name="remove_game">إزالة من المكتبة</string>
@@ -108,8 +108,8 @@
     <string name="controller_idle">صل يد تحكم واضغط زراً.</string>
     <string name="axis_event">%1$s · محاور %2$s · hat ‏%3$s، %4$s</string>
     <string name="folder_read_error">تعذر قراءة مجلد اللعبة.</string>
-    <string name="index_missing">لم يُعثر على لعبة. اختر المجلد الذي فيه index.html أو www ‏(MV/MZ)، أو الذي فيه Game.ini ‏(XP/VX/VX Ace).</string>
-    <string name="unsupported_engine">هذا المجلد لا يحتوي لعبة RPG Maker ‏MV/MZ/XP/VX/VX Ace.</string>
+    <string name="index_missing">لم يُعثر على لعبة. اختر المجلد الذي فيه index.html أو www ‏(MV/MZ)، أو Game.ini ‏(XP/VX/VX Ace)، أو RPG_RT.ldb وRPG_RT.lmt ‏(2000/2003).</string>
+    <string name="unsupported_engine">هذا المجلد لا يحتوي لعبة RPG Maker ‏MV/MZ/XP/VX/VX Ace/2000/2003.</string>
     <string name="engine_gecko_option">استخدام GeckoView (محرك 64-بت)</string>
     <string name="engine_gecko_hint">موصى به: ذاكرة أكبر للألعاب الكبيرة. أطفئه لاستخدام WebView الخاص بأندرويد. هذا الإعداد يُحفظ لهذه اللعبة.</string>
     <string name="engine_switch_title">تغيير محرك اللعبة؟</string>
@@ -168,4 +168,5 @@
     <string name="pad_editor_size">حجم الزر: %1$d%%</string>
     <string name="pad_editor_hint_game">اسحب أي زر لتحريكه، وحدّد زراً واستعمل الشريط لتكبيره أو تصغيره. يُحفظ لهذه اللعبة فقط.</string>
     <string name="pad_editor_hint_default">اسحب أي زر لتحريكه، وحدّد زراً واستعمل الشريط لتكبيره أو تصغيره. افتراضي للألعاب التي لا تملك تخطيطاً خاصاً.</string>
+    <string name="classic_wrong_engine">هذا المجلد ليس للعبة RPG Maker 2000/2003. اختر المجلد الذي فيه RPG_RT.ldb وRPG_RT.lmt.</string>
 </resources>

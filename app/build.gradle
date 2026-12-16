@@ -1,14 +1,20 @@
 plugins { id 'com.android.application' }
 
+def classicTest = project.hasProperty('classicX86Test')
+def packageAbi = classicTest ? 'x86' : 'arm64-v8a'
+
 android {
     namespace 'pl.padport.app'
     compileSdk 35
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'pl.padport.app'
+        if (classicTest) applicationIdSuffix '.classicdebug'
         minSdk 26
         targetSdk 35
-        versionCode 10
-        versionName '1.0'
+        versionCode 11
+        versionName '1.1-preview'
+        ndk { abiFilters packageAbi }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -17,6 +23,11 @@ android {
     buildTypes {
         release { minifyEnabled false }
     }
+    if (classicTest) {
+        sourceSets.main.java.srcDir 'src/classicTest/java'
+        def realGecko = file('src/main/java/pl/padport/app/GeckoPlayerActivity.java')
+        sourceSets.main.java.exclude { entry -> entry.file == realGecko }
+    }
     // Prebuilt mkxp-z (RGSS) libraries: tools/fetch_rgss_engine.py -> src/main/jniLibs.
     // SDL loads libmkxp-z.so by its path in nativeLibraryDir, so libraries are extracted.
     packaging { jniLibs { useLegacyPackaging true } }
@@ -24,18 +35,24 @@ android {
 
 tasks.register('checkRgssEngine') {
     doLast {
-        // -PskipRgssCheck is only for x86 emulator test builds, where all
-        // .so files are excluded from the package anyway. Ship builds must
-        // never pass it: the arm64 APK must carry the real engine.
-        if (!project.hasProperty('skipRgssCheck') && !file('src/main/jniLibs/arm64-v8a/libmkxp-z.so').exists())
+        // The x86 emulator build only carries the classic engine.
+        if (!classicTest && !file('src/main/jniLibs/arm64-v8a/libmkxp-z.so').exists())
             throw new GradleException('RGSS engine missing: run python tools/fetch_rgss_engine.py')
     }
 }
-preBuild.dependsOn 'checkRgssEngine'
+tasks.register('checkEasyRpgEngine') {
+    doLast {
+        ['libeasyrpg_sdl2.so','libeasyrpg_android.so'].each { name ->
+            if (!file("src/main/jniLibs/${packageAbi}/${name}").isFile())
+                throw new GradleException('EasyRPG engine missing: run python tools/fetch_easyrpg_engine.py')
+        }
+    }
+}
+preBuild.dependsOn 'checkRgssEngine', 'checkEasyRpgEngine'
 
 dependencies {
     // Experimental 64-bit renderer for MV/MZ where the system WebView is 32-bit (e.g. AYN Thor).
-    implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:142.0.20250827004350'
+    if (!classicTest) implementation 'org.mozilla.geckoview:geckoview-arm64-v8a:142.0.20250827004350'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
 }

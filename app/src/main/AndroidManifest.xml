@@ -26,6 +26,12 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
             android:resizeableActivity="true" />
+        <!-- EasyRPG uses its own SDL binary and per-game native process. -->
+        <activity android:name="org.easyrpg.player.player.EasyRpgPlayerActivity" android:exported="false"
+            android:process=":easyrpg" android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:resizeableActivity="true" />
         <activity android:name=".ControllerActivity" android:exported="false"
             android:configChanges="keyboard|keyboardHidden|navigation" />
         <!-- Drag-and-resize editor for the on-screen controller layout. -->

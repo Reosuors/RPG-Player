@@ -28,7 +28,8 @@
 ## Features
 
 - **RPG Maker MV and MZ** games straight from their original PC folder.
-- **RPG Maker XP, VX and VX Ace** too (experimental).
+- **RPG Maker XP, VX and VX Ace** via mkxp-z (experimental).
+- **RPG Maker 2000 and 2003** via EasyRPG. Select the folder containing both `RPG_RT.ldb` and `RPG_RT.lmt`. Start with a self-contained game: this build has no standalone RTP installer or folder selector.
 - **Controllers**: Bluetooth, USB and the built-in controls of handhelds like the AYN Thor, with
   **button mapping**, a **controller tester** and a **keyboard mode** for games that only listen to
   the keyboard. Optional **on-screen controller** for touch screens.
@@ -38,7 +39,7 @@
 - **Two browser engines** for MV / MZ: GeckoView, the 64-bit Firefox engine built into PadPort
   (default), and the Android System WebView. See [Why GeckoView?](#why-geckoview)
 - **Fixes for PC-only add-ons** in known games, see [Games with extra fixes](#games-with-extra-fixes).
-- English and Polish, following your Android language.
+- Arabic launcher and touch-control editor. In-game language follows the game.
 
 ## Two screens
 
@@ -184,6 +185,8 @@ Some games use PC-only add-ons. PadPort carries small fixes for those it knows:
 For a **second-screen panel**, write what you'd like to see there (party, map, inventory, notes...).
 
 ## For developers
+
+See [SOURCE-OFFER.md](SOURCE-OFFER.md) for the Android build and the corresponding engine sources.
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): how it works, building, tests, why GeckoView (Polish)
 - [RGSS.md](RGSS.md): RPG Maker XP / VX / VX Ace support (Polish)

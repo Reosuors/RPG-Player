@@ -85,7 +85,7 @@ public class MainActivity extends LocalizedActivity {
                 LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,1,1);cp.setMarginStart(gap);line.addView(Ui.space(this),cp);
             }
         }
-        TextView footer=Ui.text(this,getString(R.string.library_footer,"1.0"),12,Ui.META);footer.setPadding(0,Ui.dp(this,20),0,0);
+        TextView footer=Ui.text(this,getString(R.string.library_footer,BuildConfig.VERSION_NAME),12,Ui.META);footer.setPadding(0,Ui.dp(this,20),0,0);
         root.addView(footer);
         artworkObserver=root.getViewTreeObserver();artworkObserver.addOnScrollChangedListener(artworkScroll);
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->loadVisibleArtwork());
@@ -147,9 +147,9 @@ public class MainActivity extends LocalizedActivity {
                 else if(n==1)artworkOptions(game);
                 else{
                     Library.remove(this,game.optString("id"));show();
-                    // RGSS games keep a private copy of their files; saves stay for a later re-add.
-                    if(game.has("exec"))worker.execute(()->{
-                        try{new RgssRuntime(getApplicationContext(),game.optString("id")).deleteGameCopy();}
+                    // Native games keep a private copy of their files; saves stay for a later re-add.
+                    if(!GameEngine.isWebGame(game))worker.execute(()->{
+                        try{new RgssRuntime(getApplicationContext(),game.optString("id"),GameEngine.isClassicGame(game)).deleteGameCopy();}
                         catch(Exception e){Log.w("PadPort","Nie można usunąć kopii gry",e);}
                     });
                 }
@@ -211,7 +211,7 @@ public class MainActivity extends LocalizedActivity {
             try {
                 GameSource source=new GameSource(this,uri);source.scan();JSONObject record=source.metadata();
                 try{ArtworkStore.invalidateAutomatic(getApplicationContext(),source.id);}catch(Exception e){Log.w("PadPort","Unable to refresh thumbnail",e);}
-                PcRuntimeFiles.Result pcFiles=writable(uri)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
+                PcRuntimeFiles.Result pcFiles=!source.isClassic()&&writable(uri)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
                 runOnUiThread(()->{
                     if(isDestroyed()) return;
                     scanning=false;

@@ -5,9 +5,9 @@ The native RGSS player is mkxp-z for Android:
   mkxp-z                     https://github.com/mkxp-z/mkxp-z            GPL-2.0-or-later
   Android port               https://github.com/thehatkid/mkxp-z-android
   Prebuilt libraries         https://github.com/BookerRues9/mkxp-z-android-reworked
-                             release v1.0.0, commit 0828373e0ad65402eced54e6b45645fceacf6bea
-                             unsigned-release.apk SHA-256
-                             e8bc82724dcb822c7f00e11df0b932c4a8d3a7b9167e28e129fc34f3d246b600
+                             release 1.0.2, commit a36f0d6d77dc84bd531f5c4ce2a88a15337e1e3f
+                             mkxp-z-0.3.0-arm64-v8a-release.apk SHA-256
+                             3f330963902487ad1aebdebcc343dc4aa48991d87dec6e3cbd6d22295fe35c67
 
 Bundled libraries (lib/arm64-v8a) and their licences:
   libmkxp-z.so      mkxp-z (GPL-2.0-or-later); statically includes PhysFS (zlib),
@@ -15,16 +15,14 @@ Bundled libraries (lib/arm64-v8a) and their licences:
                     uchardet (MPL-1.1/GPL/LGPL), libiconv (LGPL-2.1-or-later),
                     Liberation Sans (OFL-1.1), WenQuanYi Micro Hei (Apache-2.0/GPL-3.0)
   libruby.so        Ruby 3.1 (Ruby licence / BSD-2-Clause), OpenSSL 3 (Apache-2.0)
-  libSDL2*.so       SDL 2.26.3, SDL_image, SDL_ttf (FreeType: FTL), SDL_sound (zlib)
+  libSDL2*.so       SDL 2.32.10, SDL_image, SDL_ttf (FreeType: FTL), SDL_sound (zlib)
   libopenal.so      OpenAL Soft (LGPL-2.1-or-later)
-  libc++_shared.so  LLVM libc++ (Apache-2.0 WITH LLVM-exception)
-  org.libsdl.app    SDL 2.26.3 Java glue (zlib), with one Android 14 receiver-flag fix
+  org.libsdl.app    SDL Java glue (zlib); shared audio/controller classes from SDL 2.32.6
 
 Modification of libmkxp-z.so (tools/fetch_rgss_engine.py, PATCHES): the
-embedded GLSL sources shader/common.h ("precision mediump float" -> highp) and
-shader/tilemap.vert (autotile index clamped to 0..6, default int precision)
-are changed in place, byte-length preserving, for correct tile rendering on
-16-bit mediump GPUs such as Adreno.
+embedded GLSL shader/common.h ("precision mediump float" -> highp) is
+changed in place, byte-length preserving, for correct tile rendering on
+16-bit mediump GPUs such as Adreno. The autotile clamp is already upstream.
 
 Because GPL code is part of the application, an APK containing this engine is
 distributed under GPL-3.0-or-later (Apache-2.0 components are GPL-3.0

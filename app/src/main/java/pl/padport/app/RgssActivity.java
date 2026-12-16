@@ -55,8 +55,21 @@ public class RgssActivity extends SDLActivity {
     private boolean prepared, started, guideDown, touching, nativeRunning;
     private final Runnable hideMenuButton = () -> { if (menuButton != null && menu == null && !touching) menuButton.setVisibility(View.INVISIBLE); };
 
+    protected boolean classicEngine() { return false; }
+
+    // The pinned mkxp-z 1.0.2 release ships SDL 2.32.10 (verified in its ELF).
+    @Override protected String expectedSdlVersion() { return "2.32.10"; }
+
+    @Override protected void attachBaseContext(Context base) {
+        android.content.res.Configuration config = new android.content.res.Configuration(base.getResources().getConfiguration());
+        Locale arabic = Locale.forLanguageTag("ar");
+        config.setLocale(arabic);
+        config.setLayoutDirection(arabic);
+        super.attachBaseContext(base.createConfigurationContext(config));
+    }
+
     @Override protected void onCreate(Bundle state) {
-        if(Build.VERSION.SDK_INT>=28&&!webDataPrepared){
+        if(!classicEngine()&&Build.VERSION.SDK_INT>=28&&!webDataPrepared){
             // The library/Look Outside WebView may still be alive in the main process.
             android.webkit.WebView.setDataDirectorySuffix("rgss-companion");webDataPrepared=true;
         }
@@ -80,6 +93,7 @@ public class RgssActivity extends SDLActivity {
         mLayout.addView(status, new RelativeLayout.LayoutParams(-1, -1));
 
         virtualControls = new VirtualControllerView(this, controllers);
+        virtualControls.setGameId(gameId);
         mLayout.addView(virtualControls, new RelativeLayout.LayoutParams(-1, -1));
 
         menuButton = Ui.button(this, "⋮", this::openMenu);
@@ -102,9 +116,10 @@ public class RgssActivity extends SDLActivity {
             JSONObject metadata = gameId == null ? null : Library.get(this, gameId);
             if (metadata == null) throw new IOException(getString(R.string.game_not_in_library));
             GameSource source = GameSource.restore(this, metadata);
-            if (!source.isRgss()) throw new IOException(getString(R.string.rgss_wrong_engine));
+            if (classicEngine() ? !source.isClassic() : !source.isRgss())
+                throw new IOException(getString(classicEngine()?R.string.classic_wrong_engine:R.string.rgss_wrong_engine));
             title = source.title;
-            runtime = new RgssRuntime(this, gameId);
+            runtime = new RgssRuntime(this, gameId, classicEngine());
             long[] last = {0};
             runtime.sync(this, source, (done, total) -> {
                 long now = System.currentTimeMillis();
@@ -114,11 +129,13 @@ public class RgssActivity extends SDLActivity {
                 String text = getString(R.string.rgss_copying, percent, (int)(done >> 20), (int)(total >> 20));
                 runOnUiThread(() -> { if (status != null) status.setText(text); });
             });
-            File config = runtime.configure(this, source);
-            boolean companion=DualScreenProfile.TO_THE_MOON.equals(DualScreenProfile.identify(source.title,source.engine));
+            File config = classicEngine()?null:runtime.configure(this, source);
+            boolean companion=!classicEngine()&&DualScreenProfile.TO_THE_MOON.equals(DualScreenProfile.identify(source.title,source.engine));
             if(companion)Os.setenv("PADPORT_TTM_COMPANION",new File(runtime.base,"companion").getAbsolutePath(),true);
-            Os.setenv("PADPORT_SAVE_DIR", runtime.saves.getAbsolutePath(), true);
-            GAME_PATH = config.getAbsolutePath();
+            if(config!=null){
+                Os.setenv("PADPORT_SAVE_DIR", runtime.saves.getAbsolutePath(), true);
+                GAME_PATH = config.getAbsolutePath();
+            }
             runOnUiThread(() -> {
                 if (isDestroyed()) return;
                 mLayout.removeView(status);
@@ -141,6 +158,11 @@ public class RgssActivity extends SDLActivity {
                     .setPositiveButton(R.string.back, (d, n) -> finish()).setOnCancelListener(d -> finish()).show();
             });
         }
+    }
+
+    @Override protected void resumeNativeThread() {
+        // SDL can call this from onResume before the private project copy is ready.
+        if(!classicEngine() || (prepared && menu==null)) super.resumeNativeThread();
     }
 
     private void startIfReady() {
@@ -245,7 +267,10 @@ public class RgssActivity extends SDLActivity {
     }
 
     private void refreshVirtualController() {
-        if (virtualControls != null) virtualControls.configure(prepared && VirtualControllerSettings.enabled(this), nativeRunning && menu == null && hasWindowFocus());
+        if (virtualControls != null) {
+            virtualControls.reloadLayout();
+            virtualControls.configure(prepared && VirtualControllerSettings.enabled(this), nativeRunning && menu == null && hasWindowFocus());
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -272,7 +297,7 @@ public class RgssActivity extends SDLActivity {
             && controllers.button(RgssKeys.GUIDE) > .5f;
         if (guide && !guideDown) handler.post(this::openMenu);
         guideDown = guide;
-        Set<Integer> wanted = !nativeRunning ? Set.of() : controllers.keyboardMode() ? controllers.keyboardKeys() : RgssKeys.pressed(new RgssKeys.State() {
+        Set<Integer> wanted = !nativeRunning ? Collections.emptySet() : controllers.keyboardMode() ? controllers.keyboardKeys() : RgssKeys.pressed(new RgssKeys.State() {
             public float button(int index) { return controllers.button(index); }
             public float axis(int index) { return controllers.axis(index); }
         });
@@ -297,7 +322,7 @@ public class RgssActivity extends SDLActivity {
         handler.removeCallbacks(hideMenuButton);
         menuButton.setVisibility(View.INVISIBLE);
         String[] items = {getString(R.string.back_to_game), getString(R.string.export_saves), getString(R.string.import_saves),
-            getString(R.string.diagnostics_copy_log), getString(R.string.rgss_exit_game)};
+            getString(R.string.diagnostics_copy_log), getString(R.string.rgss_exit_game), getString(R.string.customize_touch_controls)};
         LinearLayout settings=Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this,enabled->refreshVirtualController()));
         settings.addView(DualScreenOptions.controls(this,Library.get(this,gameId),()->{}));
@@ -312,6 +337,7 @@ public class RgssActivity extends SDLActivity {
                 startActivityForResult(i, IMPORT);
             } else if (n == 3) showLog();
             else if (n == 4) finish();
+            else if (n == 5) startActivity(new Intent(this,PadLayoutEditorActivity.class).putExtra("game",gameId));
         });
         menu.setOnDismissListener(d -> {
             menu = null;
@@ -396,5 +422,9 @@ public class RgssActivity extends SDLActivity {
         return activity.isInMultiWindowMode();
     }
 
-    @Override protected String[] getArguments() { return new String[0]; }
+    @Override protected String[] getArguments() {
+        if(!classicEngine()||runtime==null)return new String[0];
+        return new String[]{"--project-path",runtime.game.getAbsolutePath(),"--save-path",runtime.saves.getAbsolutePath(),
+            "--log-file",new File(runtime.base,"easyrpg.log").getAbsolutePath()};
+    }
 }
