@@ -424,7 +424,12 @@ public class RgssActivity extends SDLActivity {
 
     @Override protected String[] getArguments() {
         if(!classicEngine()||runtime==null)return new String[0];
-        return new String[]{"--project-path",runtime.game.getAbsolutePath(),"--save-path",runtime.saves.getAbsolutePath(),
-            "--log-file",new File(runtime.base,"easyrpg.log").getAbsolutePath()};
+        List<String> args=new ArrayList<>(Arrays.asList("--project-path",runtime.game.getAbsolutePath(),
+            "--save-path",runtime.saves.getAbsolutePath(),"--config-path",runtime.base.getAbsolutePath(),
+            "--log-file",new File(runtime.base,"easyrpg.log").getAbsolutePath()));
+        // The unaccelerated x86 test emulator cannot keep the audio queue fed.
+        // This does not change the production APK's audio or performance defaults.
+        if(BuildConfig.CLASSIC_X86_TEST) Collections.addAll(args,"--no-audio","--no-vsync","--fps-limit","30");
+        return args.toArray(new String[0]);
     }
 }
