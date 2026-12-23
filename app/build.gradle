@@ -8,12 +8,12 @@ android {
     compileSdk 35
     buildFeatures { buildConfig true }
     defaultConfig {
-        applicationId 'pl.padport.app'
+        applicationId 'pl.padport.rpgplayer'
         if (classicTest) applicationIdSuffix '.classicdebug'
         minSdk 26
         targetSdk 35
         versionCode 13
-        versionName '1.1.2'
+        versionName '2.0.0'
         ndk { abiFilters packageAbi }
         buildConfigField 'boolean', 'CLASSIC_X86_TEST', classicTest.toString()
     }

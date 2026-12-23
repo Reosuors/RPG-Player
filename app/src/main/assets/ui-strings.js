@@ -34,6 +34,7 @@
             export_error: 'Export: {0}',
             wrong_backup: 'This backup belongs to another game or uses an unsupported format.',
             invalid_backup: 'Invalid save backup structure.',
+            backup_conflict: 'Save data already exists here and differs from the backup. Nothing was restored.',
             no_forage: 'The game engine does not provide localforage storage.',
             invalid_local_storage: 'Invalid localStorage value: {0}',
             import_error: 'Import: {0}',
@@ -82,6 +83,7 @@
             export_error: 'Eksport: {0}',
             wrong_backup: 'Kopia pochodzi z innej gry albo ma nieobsługiwany format.',
             invalid_backup: 'Nieprawidłowa struktura kopii zapisów.',
+            backup_conflict: 'Istniejące dane różnią się od kopii. Nic nie zostało przywrócone.',
             no_forage: 'Silnik nie udostępnia magazynu localforage.',
             invalid_local_storage: 'Nieprawidłowy localStorage: {0}',
             import_error: 'Import: {0}',
@@ -99,8 +101,10 @@
             right_stick: 'Prawy: '
         }
     };
-    const language = (window.__PADPORT_CONFIG__ || {}).language === 'pl' ? 'pl' : 'en';
-    const text = (key, ...args) => (strings[language][key] || strings.en[key] || key)
+    const desired = (window.__PADPORT_CONFIG__ || {}).language;
+    const language = desired === 'pl' ? 'pl' : 'en';
+    const arabicSaveText = {backup_conflict: 'بيانات الحفظ الحالية تختلف عن النسخة الاحتياطية. لم تتم استعادة أي بيانات.', import_error: 'استيراد: {0}'};
+    const text = (key, ...args) => ((desired === 'ar' && arabicSaveText[key]) || strings[language][key] || strings.en[key] || key)
         .replace(/\{(\d+)\}/g, (_, index) => String(args[Number(index)] ?? ''));
     /** Shown alone, centred, on the second screen until the game is running. */
     const gameTitle = data => (window.__PADPORT_CONFIG__ || {}).title || (data && data.title) || text('dual_waiting');

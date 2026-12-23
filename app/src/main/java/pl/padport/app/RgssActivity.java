@@ -52,7 +52,7 @@ public class RgssActivity extends SDLActivity {
     private Button menuButton;
     private VirtualControllerView virtualControls;
     private AlertDialog menu;
-    private boolean prepared, started, guideDown, touching, nativeRunning;
+    private boolean prepared, started, guideDown, touching, nativeRunning, restoringBackup;
     private final Runnable hideMenuButton = () -> { if (menuButton != null && menu == null && !touching) menuButton.setVisibility(View.INVISIBLE); };
 
     protected boolean classicEngine() { return false; }
@@ -162,11 +162,11 @@ public class RgssActivity extends SDLActivity {
 
     @Override protected void resumeNativeThread() {
         // SDL can call this from onResume before the private project copy is ready.
-        if(!classicEngine() || (prepared && menu==null)) super.resumeNativeThread();
+        if (!restoringBackup && (!classicEngine() || (prepared && menu == null))) super.resumeNativeThread();
     }
 
     private void startIfReady() {
-        if (prepared && started && menu == null) {
+        if (prepared && started && menu == null && !restoringBackup) {
             resumeNativeThread();
             nativeRunning = true;
             controllers.clear(false);
@@ -383,19 +383,25 @@ public class RgssActivity extends SDLActivity {
             } catch (Exception e) { error(e); }
         });
         else if (request == IMPORT) new AlertDialog.Builder(this).setTitle(R.string.restore_question).setMessage(R.string.rgss_import_details)
-            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.restore, (d, n) -> worker.execute(() -> {
-                try (InputStream in = getContentResolver().openInputStream(uri)) {
-                    if (in == null) throw new IOException(getString(R.string.backup_access_error));
-                    int count = runtime.importSaves(in);
-                    runOnUiThread(() -> Toast.makeText(this, getString(R.string.rgss_saves_imported, count), Toast.LENGTH_LONG).show());
-                } catch (Exception e) { error(e); }
-            })).show();
+            .setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.restore, (d, n) -> {
+                if (restoringBackup) return;
+                restoringBackup = true;
+                if (nativeRunning) { pauseNativeThread(); nativeRunning = false; }
+                worker.execute(() -> {
+                    try (InputStream in = getContentResolver().openInputStream(uri)) {
+                        if (in == null) throw new IOException(getString(R.string.backup_access_error));
+                        int count = runtime.importSaves(in);
+                        runOnUiThread(() -> Toast.makeText(this, getString(R.string.rgss_saves_imported, count), Toast.LENGTH_LONG).show());
+                    } catch (Exception e) { error(e); }
+                    finally { runOnUiThread(() -> { restoringBackup = false; if (!isFinishing()) startIfReady(); }); }
+                });
+            }).show();
     }
 
     private void error(Exception e) {
         Log.e(TAG, "Save backup failed", e);
         runOnUiThread(() -> {
-            if (!isDestroyed()) new AlertDialog.Builder(this).setTitle(R.string.app_name).setMessage(e.toString()).setPositiveButton(R.string.ok, null).show();
+            if (!isDestroyed()) new AlertDialog.Builder(this).setTitle(R.string.app_name).setMessage(e instanceof NativeSaveRestore.Conflict ? getString(R.string.rgss_import_conflict) : e.toString()).setPositiveButton(R.string.ok, null).show();
         });
     }
 

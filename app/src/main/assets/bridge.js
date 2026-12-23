@@ -253,33 +253,43 @@
         const previous = await collectSaves();
         if (backup.format !== 'PadPort saves' || backup.version !== 1 || backup.title !== config.title || backup.engine !== config.engine)
             throw new Error(text('wrong_backup'));
-        if (!backup.local || !backup.forage || Array.isArray(backup.local) || Array.isArray(backup.forage))
+        if (!backup.local || typeof backup.local !== 'object' || Array.isArray(backup.local) ||
+                !backup.forage || typeof backup.forage !== 'object' || Array.isArray(backup.forage))
             throw new Error(text('invalid_backup'));
         if (!window.localforage && Object.keys(backup.forage).length) throw new Error(text('no_forage'));
+        const pendingLocal = [], pendingForage = [];
+        const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+        const conflict = () => new Error(text('backup_conflict'));
+        for (const [key, value] of Object.entries(backup.local)) {
+            if (typeof value !== 'string') throw new Error(text('invalid_local_storage', key));
+            if (!has(previous.local, key)) pendingLocal.push([key, value]);
+            else if (previous.local[key] !== value) throw conflict();
+        }
+        for (const [key, value] of Object.entries(backup.forage)) {
+            if (!has(previous.forage, key)) pendingForage.push([key, value]);
+            else if (JSON.stringify(previous.forage[key]) !== JSON.stringify(value)) throw conflict();
+        }
         const localTouched = [], forageTouched = [];
         try {
-            for (const [key, value] of Object.entries(backup.local)) {
-                if (typeof value !== 'string') throw new Error(text('invalid_local_storage', key));
-                localTouched.push(key); localStorage.setItem(key, value);
+            for (const [key, value] of pendingLocal) {
+                if (localStorage.getItem(key) !== null) throw conflict();
+                localStorage.setItem(key, value);
+                localTouched.push(key);
             }
-            for (const [key, value] of Object.entries(backup.forage)) {
-                forageTouched.push(key); await localforage.setItem(key, value);
+            for (const [key, value] of pendingForage) {
+                if ((await localforage.keys()).includes(key)) throw conflict();
+                await localforage.setItem(key, value);
+                forageTouched.push(key);
             }
         } catch (error) {
-            for (const key of localTouched) {
-                if (Object.prototype.hasOwnProperty.call(previous.local, key)) localStorage.setItem(key, previous.local[key]);
-                else localStorage.removeItem(key);
-            }
-            for (const key of forageTouched) {
-                if (Object.prototype.hasOwnProperty.call(previous.forage, key)) await localforage.setItem(key, previous.forage[key]);
-                else await localforage.removeItem(key);
-            }
+            for (const key of localTouched) localStorage.removeItem(key);
+            for (const key of forageTouched) await localforage.removeItem(key);
             throw error;
         }
     }
     async function restore(backup) {
-        try { await importSaves(backup); host.importReady(); }
-        catch (e) { host.saveError(text('import_error', e.message)); }
+        try { pause(); await importSaves(backup); host.importReady(); }
+        catch (e) { resume(); host.saveError(text('import_error', e.message)); }
     }
     window.PadPort = Object.freeze({poll, inputMode: () => inputMode, clearInput, pause, resume, exportSaves, restore, collectSaves, importSaves, fitToViewport});
     // Synchronize a mode switch before game listeners process the first native key.

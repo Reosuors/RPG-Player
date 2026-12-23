@@ -12,6 +12,13 @@ public class GameHttpServerTest {
         GameHttpServer.writeError(out,method,status,reason);
         return out.toString(StandardCharsets.ISO_8859_1.name());
     }
+    @Test public void geckoOriginDoesNotOverlapTheOldPackage() {
+        for (String id : new String[]{"000000000000000000000000", "abcdefabcdefabcdefabcdef", "ffffffffffffffffffffffff"}) {
+            int port = GameHttpServer.portFor(id);
+            assertTrue(port >= 11000 && port < 20000);
+            assertEquals(port, GameHttpServer.portFor(id));
+        }
+    }
     @Test public void missingFilesAreReal404sNotOkPages() throws Exception {
         // GeckoView: "200 Not found" made MZ decrypt a 9-byte body (RangeError in the Grinning Beast fight).
         String get=response("GET",404,"Not found");

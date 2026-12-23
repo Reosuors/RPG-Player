@@ -148,6 +148,19 @@ To switch a game to the System WebView, untick **Use GeckoView (64-bit engine)**
 other engine. They are not deleted: switch back and they are there. To move saves, **Export saved
 games** in one engine and **Import save backup** in the other.
 
+### Moving a save from 1.1.1 to RPG Player 2
+
+Keep both apps installed. In 1.1.1, open the game in the renderer that holds your progress.
+Choose **Export saved games** in the in-game app menu and save the JSON (MV/MZ) or ZIP
+(2000/2003, XP, VX, VX Ace) in Downloads. Keep your original game folder too. In RPG Player 2,
+add the same game, use the same renderer, and choose **Import save backup** before making a new
+save. Open your save and verify your progress in RPG Player 2 before retiring the old app. Restore
+stops if the backup would replace different existing data. Legacy native ZIPs do not identify the
+game, so make sure you choose the ZIP for the game you opened. Manually add your library, custom
+covers and controller settings again. A game that cannot open in the old app cannot export a
+backup from that menu. The separate RPG Maker MZ folder-save import is for compatible save files
+already present in a game folder; it does not read the old app's private storage.
+
 ## Games with extra fixes
 
 Some games use PC-only add-ons. PadPort carries small fixes for those it knows:

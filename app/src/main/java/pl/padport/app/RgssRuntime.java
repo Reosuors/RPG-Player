@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
@@ -189,21 +188,7 @@ final class RgssRuntime {
     }
 
     int importSaves(InputStream stream) throws Exception {
-        Set<String> original = manifest().keySet();
-        int count = 0;
-        try (ZipInputStream zip = new ZipInputStream(stream)) {
-            for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
-                if (entry.isDirectory()) continue;
-                String name = entry.getName().replace('\\', '/');
-                File target;
-                if (name.startsWith("saves/")) target = inside(saves, name.substring(6));
-                else if (name.startsWith("game/") && !original.contains(name.substring(5))) target = inside(game, name.substring(5));
-                else continue;
-                writeAtomic(target, RgssGame.readAll(zip, 256 << 20));
-                count++;
-            }
-        }
-        return count;
+        return NativeSaveRestore.apply(stream, base, saves, game, manifest().keySet());
     }
 
     /**

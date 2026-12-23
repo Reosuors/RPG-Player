@@ -12,7 +12,7 @@
     <string name="dual_screen_question">A second display is available. Enable the dual-screen interface for %1$s? %2$s You can change this later in the game menu.</string>
     <string name="dual_screen_enable">Enable</string>
     <string name="dual_screen_not_now">Not now</string>
-    <string name="app_name">PadPort</string>
+    <string name="app_name">RPG Player 2</string>
     <!-- Resolved alongside native text, so WebView uses Android's chosen language. -->
     <string name="ui_language">en</string>
     <string name="tagline">Play RPG Maker games on Android!</string>
@@ -71,7 +71,7 @@
     <string name="backup_exported">Save backup exported.</string>
     <string name="backup_access_error">Unable to access the save backup.</string>
     <string name="restore_question">Restore saves?</string>
-    <string name="restore_details">Slots in the backup will replace the matching save slots for this game. The game will restart.</string>
+    <string name="restore_details">Existing save data will not be overwritten. If any matching data is different, the backup will not be restored. The game restarts after a successful restore.</string>
     <string name="controller_title">Controller</string>
     <string name="show_virtual_controller">Show on-screen controller</string>
     <string name="virtual_controller_name">On-screen controller</string>
@@ -133,7 +133,8 @@
     <string name="rgss_exit_game">Exit game</string>
     <string name="rgss_saves_exported">Save backup exported. Files: %1$d</string>
     <string name="rgss_saves_imported">Save files restored: %1$d. Open the game\'s load menu again to see them.</string>
-    <string name="rgss_import_details">Files from the backup will replace save files with the same names.</string>
+    <string name="rgss_import_details">Existing save files will not be overwritten. If a file in the backup conflicts with a file already here, the restore is blocked. Choose a backup for this exact game.</string>
+    <string name="rgss_import_conflict">The backup conflicts with existing save files. Nothing was restored.</string>
     <string name="file_open_error">Unable to open: %1$s</string>
     <string name="file_too_large">The file exceeds the limit of %1$d bytes.</string>
     <string name="thumbnail_directory_error">Unable to create the thumbnail directory.</string>

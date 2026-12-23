@@ -69,7 +69,7 @@
     <string name="backup_exported">Kopia zapisów wyeksportowana.</string>
     <string name="backup_access_error">Brak dostępu do kopii zapisów.</string>
     <string name="restore_question">Przywrócić zapisy?</string>
-    <string name="restore_details">Zapisane sloty z kopii zastąpią odpowiadające im sloty tej gry. Gra zostanie ponownie uruchomiona.</string>
+    <string name="restore_details">Istniejące zapisy nie zostaną nadpisane. Jeśli pasujące dane są inne, kopia nie zostanie przywrócona. Po udanym przywróceniu gra uruchomi się ponownie.</string>
     <string name="controller_title">Kontroler</string>
     <string name="show_virtual_controller">Pokaż kontroler ekranowy</string>
     <string name="virtual_controller_name">Kontroler ekranowy</string>
@@ -131,7 +131,8 @@
     <string name="rgss_exit_game">Zakończ grę</string>
     <string name="rgss_saves_exported">Kopia zapisów wyeksportowana (plików: %1$d).</string>
     <string name="rgss_saves_imported">Przywrócono plików: %1$d. Otwórz ponownie menu wczytywania w grze, żeby je zobaczyć.</string>
-    <string name="rgss_import_details">Pliki z kopii zastąpią pliki zapisów o tych samych nazwach.</string>
+    <string name="rgss_import_details">Istniejące zapisy nie zostaną nadpisane. Konflikt plików wstrzymuje przywracanie. Wybierz kopię dla tej samej gry.</string>
+    <string name="rgss_import_conflict">Kopia jest sprzeczna z istniejącymi zapisami. Nic nie zostało przywrócone.</string>
     <string name="file_open_error">Nie można otworzyć: %1$s</string>
     <string name="file_too_large">Plik przekracza limit %1$d bajtów.</string>
     <string name="thumbnail_directory_error">Nie można utworzyć katalogu miniaturek.</string>

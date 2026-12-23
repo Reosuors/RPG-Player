@@ -51,20 +51,23 @@ final class GameHttpServer implements Closeable {
     }
 
     static int portFor(String id) {
-        return 20000 + (int)(Long.parseLong(id.substring(0, 8), 16) % 30000);
+        // The legacy package used 20000-50018, including its bind fallback.
+        // Keep v2 outside that range to avoid changing the game's storage origin
+        // when the old app is still running the same game on the same device.
+        return 11000 + (int)(Long.parseLong(id.substring(0, 8), 16) % 9000);
     }
 
-    private static ServerSocket bind(int preferred) throws IOException {
-        IOException last = null;
-        for (int i = 0; i < 20; i++) {
-            try {
-                ServerSocket s = new ServerSocket();
-                s.setReuseAddress(true);
-                s.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), preferred + i), 64);
-                return s;
-            } catch (IOException e) { last = e; }
+    private static ServerSocket bind(int port) throws IOException {
+        ServerSocket s = new ServerSocket();
+        try {
+            s.setReuseAddress(true);
+            s.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 64);
+            return s;
+        } catch (IOException e) {
+            try { s.close(); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
+            // Starting a game at an alternate origin would hide its current saves.
+            throw e;
         }
-        throw last;
     }
 
     String url(String path) { return "http://127.0.0.1:" + socket.getLocalPort() + "/" + token + "/" + path; }

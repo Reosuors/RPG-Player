@@ -12,7 +12,7 @@
     <string name="dual_screen_question">تتوفر شاشة ثانية. تفعيل واجهة الشاشتين للعبة %1$s؟ %2$s يمكنك تغيير ذلك لاحقاً من قائمة اللعبة.</string>
     <string name="dual_screen_enable">تفعيل</string>
     <string name="dual_screen_not_now">ليس الآن</string>
-    <string name="app_name">مشغل RPG</string>
+    <string name="app_name">مشغل RPG 2</string>
     <string name="ui_language">ar</string>
     <string name="tagline">العب ألعاب RPG Maker على أندرويد!</string>
     <string name="library_hint">افتح مجلد اللعبة الأصلي: RPG Maker MV/MZ ‏(index.html أو www) أو XP/VX/VX Ace ‏(Game.ini) أو 2000/2003 ‏(RPG_RT.ldb وRPG_RT.lmt). ملفات لعبتك تبقى في مكانها.</string>
@@ -70,7 +70,7 @@
     <string name="backup_exported">تم تصدير نسخة الحفظ.</string>
     <string name="backup_access_error">تعذر الوصول إلى نسخة الحفظ.</string>
     <string name="restore_question">استعادة الحفظ؟</string>
-    <string name="restore_details">الخانات في النسخة ستحل محل خانات الحفظ المطابقة لهذه اللعبة. اللعبة ستُعاد.</string>
+    <string name="restore_details">لن يتم استبدال الحفظ الحالي. إذا اختلفت بيانات الحفظ المطابقة، لن تتم الاستعادة. ستُعاد اللعبة بعد نجاح الاستعادة.</string>
     <string name="controller_title">التحكم</string>
     <string name="show_virtual_controller">إظهار أزرار التحكم على الشاشة</string>
     <string name="virtual_controller_name">أزرار التحكم على الشاشة</string>
@@ -132,7 +132,8 @@
     <string name="rgss_exit_game">الخروج من اللعبة</string>
     <string name="rgss_saves_exported">تم تصدير نسخة الحفظ. الملفات: %1$d</string>
     <string name="rgss_saves_imported">استُعيدت ملفات الحفظ: %1$d. افتح قائمة تحميل اللعبة من جديد لتراها.</string>
-    <string name="rgss_import_details">الملفات من النسخة ستحل محل ملفات الحفظ بنفس الأسماء.</string>
+    <string name="rgss_import_details">لن يتم استبدال ملفات الحفظ الحالية. إذا تعارضت الملفات، لن تتم الاستعادة. اختر نسخة حفظ هذه اللعبة نفسها.</string>
+    <string name="rgss_import_conflict">تتعارض النسخة الاحتياطية مع ملفات حفظ موجودة. لم تتم استعادة أي ملفات.</string>
     <string name="file_open_error">تعذر فتح: %1$s</string>
     <string name="file_too_large">الملف يتجاوز الحد %1$d بايت.</string>
     <string name="thumbnail_directory_error">تعذر إنشاء مجلد الصور المصغرة.</string>
