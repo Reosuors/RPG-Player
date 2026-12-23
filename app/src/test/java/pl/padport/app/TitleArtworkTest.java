@@ -10,6 +10,13 @@ import java.util.stream.Stream;
 import org.junit.Test;
 
 public class TitleArtworkTest {
+    @org.junit.Test public void localCoversPrioritizeGameRootAndIgnoreUnrelatedImages(){
+        var paths=java.util.List.of("wide.png","www/Cover.WebP","folder.jpg","Cover.png","www/img/cover.png",
+            "www/COVER.png","www/cover.png","www/cover.pdf");
+        org.junit.Assert.assertEquals(java.util.List.of("www/Cover.WebP","Cover.png","folder.jpg"),
+            ArtworkStore.coverCandidates("www/",paths));
+    }
+
     private static ArtworkStore.TitleCandidate c(String path,int w,int h){return new ArtworkStore.TitleCandidate(path,w,h);}
 
     @Test public void gameSizedArtworkBeatsPluginDemoLayersAndParticles(){

@@ -28,6 +28,8 @@ final class ArtworkStore {
         if(image!=null){image.recycle();Files.deleteIfExists(file(context,id,".auto.jpg").toPath());}
         if(file(context,id,".none").exists())return null;
         GameSource source=GameSource.restore(context,game);
+        Bitmap cover=cover(source);
+        if(cover!=null){save(context,file(context,id,".auto.jpg"),cover);return cover;}
         if(source.isClassic())return null; // LCF title artwork is not a web or RGSS asset.
         if(source.isRgss()){
             byte[] title=null;
@@ -44,8 +46,15 @@ final class ArtworkStore {
         int width=advanced==null?816:advanced.optInt("screenWidth",816);
         int height=advanced==null?624:advanced.optInt("screenHeight",624);
         if(width<=0||height<=0){width=816;height=624;}
-        Bitmap background=titleLayer(source,"img/titles1/",system.optString("title1Name",""),key,width,height,true);
-        Bitmap foreground=titleLayer(source,"img/titles2/",system.optString("title2Name",""),key,width,height,false);
+        String title1=system.optString("title1Name",""), title2=system.optString("title2Name","");
+        if(title1.isEmpty()&&title2.isEmpty()) {
+            // A custom title screen may ship only narrow layers; prefer the publisher icon
+            // to cropping a stray layer into a full cover.
+            Bitmap icon=publisherIcon(source);
+            if(icon!=null){save(context,file(context,id,".auto.jpg"),icon);return icon;}
+        }
+        Bitmap background=titleLayer(source,"img/titles1/",title1,key,width,height,true);
+        Bitmap foreground=titleLayer(source,"img/titles2/",title2,key,width,height,false);
         if(background==null&&foreground==null)return steamFallback(context,source,id);
         double scale=Math.min(1.0,(double)MAX_EDGE/Math.max(width,height));
         width=Math.max(1,(int)Math.round(width*scale));height=Math.max(1,(int)Math.round(height*scale));
@@ -56,6 +65,54 @@ final class ArtworkStore {
         if(blank(composed)){composed.recycle();return steamFallback(context,source,id);}
         save(context,file(context,id,".auto.jpg"),composed);
         return composed;
+    }
+    private static final List<String> COVER_NAMES=List.of("cover","cover-art","cover_art","folder");
+    private static final List<String> COVER_TYPES=List.of("png","webp","jpg","jpeg");
+    /** Look only at standard cover filenames beside the game entry or selected root. */
+    static List<String> coverCandidates(String prefix,Collection<String> indexed){
+        Map<String,String> paths=new HashMap<>();
+        Set<String> ambiguous=new HashSet<>();
+        for(String path:indexed){
+            String key=path.toLowerCase(Locale.ROOT);
+            if(paths.put(key,path)!=null)ambiguous.add(key);
+        }
+        List<String> candidates=new ArrayList<>();
+        for(String parent:prefix.isEmpty()?List.of(""):List.of(prefix,"")) {
+            for(String name:COVER_NAMES)for(String ext:COVER_TYPES){
+                String key=parent+name+"."+ext;
+                if(paths.containsKey(key)&&!ambiguous.contains(key))candidates.add(paths.get(key));
+            }
+        }
+        return candidates;
+    }
+    private static Bitmap cover(GameSource source){
+        for(String path:coverCandidates(source.prefix,source.entries.keySet())){
+            GameSource.Entry entry=source.entries.get(path);
+            if(entry==null||entry.size()>MAX_BYTES)continue;
+            Uri document=android.provider.DocumentsContract.buildDocumentUriUsingTree(source.tree,entry.documentId());
+            try(InputStream in=source.context.getContentResolver().openInputStream(document)){
+                if(in==null)continue;
+                Bitmap picture=decode(source.context,GameSource.readBounded(source.context,in,MAX_BYTES));
+                if(picture.getWidth()<96||picture.getHeight()<96||blank(picture)){picture.recycle();continue;}
+                return picture;
+            }catch(IOException|IllegalArgumentException ignored){/* Existing game cover can be missing or invalid. */}
+        }
+        return null;
+    }
+    private static Bitmap publisherIcon(GameSource source){
+        String path="icon/icon.png";
+        if(source.entry(path)==null)return null;
+        try{
+            Bitmap icon=decode(source.context,source.read(path,MAX_BYTES));
+            if(icon.getWidth()<96||icon.getHeight()<96||blank(icon)){icon.recycle();return null;}
+            Bitmap composed=Bitmap.createBitmap(384,216,Bitmap.Config.RGB_565);
+            Canvas canvas=new Canvas(composed);canvas.drawColor(Ui.CARD);
+            float scale=Math.min(192f/icon.getHeight(),300f/icon.getWidth());
+            float w=icon.getWidth()*scale,h=icon.getHeight()*scale;
+            canvas.drawBitmap(icon,null,new RectF((384-w)/2,(216-h)/2,(384+w)/2,(216+h)/2),new Paint(Paint.FILTER_BITMAP_FLAG));
+            icon.recycle();
+            return composed;
+        }catch(IOException|IllegalArgumentException ignored){return null;}
     }
     /** A single-colour picture (black title placeholders) is no usable artwork. */
     static boolean blank(Bitmap image){
