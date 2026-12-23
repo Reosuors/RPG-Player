@@ -17,8 +17,11 @@ public class ControllerActivity extends LocalizedActivity {
     private AlertDialog learnDialog;
     private boolean rendering;
     private String[] buttonLabels;
+    private String gameId;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);buttonLabels=getResources().getStringArray(R.array.gamepad_buttons);hub=new ControllerHub(this);
+        String selectedGame=getIntent().getStringExtra("game");
+        if(selectedGame!=null&&selectedGame.matches("[a-f0-9]{24}")){gameId=selectedGame;hub.game(gameId);}
         hub.onChange=()->{if(status!=null)status.setText(hub.lastEvent+"\n\n"+hub.snapshot());};
         hub.start();show();
     }
@@ -27,8 +30,8 @@ public class ControllerActivity extends LocalizedActivity {
         root.addView(Ui.topBar(this,Ui.screenTitle(this,R.string.controller_title,this::finish)));
         TextView subtitle=Ui.text(this,R.string.controller_subtitle,14,Ui.META);subtitle.setPadding(0,0,0,0);root.addView(subtitle);
 
-        LinearLayout mode=Ui.card(this);mode.addView(new ControllerOutputPanel(this,()->hub.refresh()));
-        root.addView(Ui.label(this,R.string.control_mode));root.addView(mode);
+        LinearLayout mode=Ui.card(this);mode.addView(new ControllerOutputPanel(this,gameId,()->hub.refresh()));
+        root.addView(Ui.label(this,gameId==null?R.string.control_mode:R.string.control_mode_this_game));root.addView(mode);
 
         LinearLayout touch=Ui.card(this);
         touch.addView(VirtualControllerSettings.checkbox(this,enabled->{}));

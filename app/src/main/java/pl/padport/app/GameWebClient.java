@@ -59,15 +59,18 @@ final class GameWebClient extends WebViewClient {
                     .put("engine",source==null?"diagnostics":source.engine).put("language",AppLanguage.code(context))
                     .put("dualScreenProfile",source==null?"":DualScreenProfile.identify(source.title,source.engine));
                 GameCompat.config(config,source);
+                String dialogue=DialogueSettings.supports(source)?
+                    new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8):"";
                 return bytes("application/javascript",("window.__PADPORT_CONFIG__="+config+";\n"+
                     new String(asset("ui-strings.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("bridge.js"),StandardCharsets.UTF_8)+"\n"+
+                    new String(asset("auto-controls.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("folder-saves.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("mv-json-diagnostics.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("game-compat.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("look-outside-dual.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)+"\n"+
-                    new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8)).getBytes(StandardCharsets.UTF_8));
+                    new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8)+"\n"+dialogue).getBytes(StandardCharsets.UTF_8));
             }
             if(path.equals("index.html")) {
                 byte[] html=source==null?asset("diagnostics.html"):source.read(path,4*1024*1024);

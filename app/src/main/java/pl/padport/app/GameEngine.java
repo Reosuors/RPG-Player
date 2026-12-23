@@ -36,7 +36,7 @@ final class GameEngine {
 
     /** GeckoView is packaged for arm64-v8a only. */
     static boolean geckoSupported(){
-        return android.os.Process.is64Bit()&&Arrays.asList(Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a");
+        return BuildConfig.GECKO_AVAILABLE&&android.os.Process.is64Bit()&&Arrays.asList(Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a");
     }
     static File file(Context context,String id){
         if(id==null||!id.matches("[0-9a-f]{24}"))throw new IllegalArgumentException("Invalid game id");

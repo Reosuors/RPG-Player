@@ -1,4 +1,4 @@
-"""Keep native EN/PL UI catalogs complete and format-compatible."""
+"""Keep native EN/PL/AR UI catalogs complete and format-compatible."""
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -10,11 +10,13 @@ class LocalizationTest(unittest.TestCase):
     def setUp(self):
         self.en=ET.parse(ROOT/"values/strings.xml").getroot()
         self.pl=ET.parse(ROOT/"values-pl/strings.xml").getroot()
+        self.ar=ET.parse(ROOT/"values-ar/strings.xml").getroot()
 
     def test_both_languages_have_all_translatable_strings(self):
         expected={n.attrib["name"] for n in self.en if n.get("translatable")!="false"}
-        actual={n.attrib["name"] for n in self.pl}
-        self.assertEqual(expected,actual)
+        for root in (self.pl,self.ar):
+            actual={n.attrib["name"] for n in root}
+            self.assertEqual(expected,actual)
 
     def test_format_arguments_are_preserved(self):
         translated={n.attrib["name"]:n for n in self.pl}
@@ -36,12 +38,12 @@ class LocalizationTest(unittest.TestCase):
 
     def test_default_catalog_and_brand_are_english(self):
         strings={n.attrib["name"]:n.text for n in self.en.findall("string")}
-        self.assertEqual("PadPort",strings["app_name"])
+        self.assertEqual("RPG Player 2",strings["app_name"])
         self.assertEqual("Play",strings["play"])
         self.assertEqual("Play RPG Maker games on Android!",strings["tagline"])
 
     def test_webview_language_marker_tracks_native_resource_catalog(self):
-        for root,language in ((self.en,"en"),(self.pl,"pl")):
+        for root,language in ((self.en,"en"),(self.pl,"pl"),(self.ar,"ar")):
             strings={n.attrib["name"]:n.text for n in root.findall("string")}
             self.assertEqual(language,strings["ui_language"])
             self.assertNotIn("language_button",strings)

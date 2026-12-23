@@ -25,6 +25,7 @@ public final class PadLayoutEditorActivity extends LocalizedActivity {
     private float lastX,lastY;
     private TextView selectedLabel,sizeLabel;
     private SeekBar size;
+    private Button assign;
     private boolean applying;
 
     @Override protected void onCreate(Bundle state){
@@ -80,6 +81,7 @@ public final class PadLayoutEditorActivity extends LocalizedActivity {
         size.setMax(200); // 50..250 % (progress+50)
         size.setProgress(50);
         sizeRow.addView(size,new LinearLayout.LayoutParams(0,-2,1));
+        assign=barButton(sizeRow,R.string.pad_editor_assign_key,this::chooseSelectedKey);
         panel.addView(sizeRow);
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
@@ -129,13 +131,48 @@ public final class PadLayoutEditorActivity extends LocalizedActivity {
         }
         return true;
     }
+    private int selectedButton(){
+        if(selected==null||pad.layout()==null)return -1;
+        for(var button:pad.layout().buttons) if(selected.equals(button.label()))return button.index();
+        return -1;
+    }
+    private void chooseSelectedKey(){
+        if ("DPAD".equals(selected)) {
+            String[] choices=getResources().getStringArray(R.array.gamepad_buttons);
+            android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this);
+            dialog.setTitle(R.string.pad_editor_assign_key)
+                .setItems(new String[]{choices[12],choices[13],choices[14],choices[15]},(d,i)->assignKey(12+i,choices[12+i]))
+                .setNegativeButton(R.string.cancel,null).show();
+        } else {
+            int index=selectedButton();
+            if(index>=0)assignKey(index,selected);
+        }
+    }
+    private void assignKey(int index,String label){
+        var output=ControllerOutputSettings.effective(this,gameId,null);
+        KeyboardKeyPicker.show(this,label,output.keys[index],key->{
+            output.keyboard=true;output.keys[index]=key;
+            try {
+                ControllerOutputSettings.gameSave(this,gameId,output);
+                updatePanel();
+                Toast.makeText(this,getString(R.string.pad_editor_key_saved,label,KeyboardKeyPicker.label(this,key)),Toast.LENGTH_SHORT).show();
+            } catch(IOException|IllegalArgumentException e) {
+                Toast.makeText(this,R.string.controller_setting_error,Toast.LENGTH_LONG).show();
+            }
+        });
+    }
     private void updatePanel(){
         applying=true;
+        assign.setEnabled(selected!=null);
         if(selected==null){
             selectedLabel.setText(R.string.pad_editor_none);
             size.setProgress(50);
         }else{
-            selectedLabel.setText(getString(R.string.pad_editor_selected,selected));
+            String label=getString(R.string.pad_editor_selected,selected);
+            var saved=ControllerOutputSettings.effective(this,gameId,null);
+            int index=selectedButton();
+            if(saved.keyboard && index>=0) label += " → "+KeyboardKeyPicker.label(this,saved.keys[index]);
+            selectedLabel.setText(label);
             PadLayoutConfig.Element e=config.get(selected);
             int percent=Math.round((e!=null?e.scale:1f)*100);
             size.setProgress(Math.max(0,Math.min(200,percent-50)));

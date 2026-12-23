@@ -16,10 +16,13 @@
         if (command === 'pause') pad.pause();
         else if (command === 'resume') pad.resume();
         else if (command === 'exportSaves') pad.exportSaves();
-        else if (command.startsWith('folder-saves:')) {
-            try { if (!window.PadPortFolderSaves) throw Error(); PadPortFolderSaves.run(JSON.parse(command.slice(13))); }
-            catch (_) {post('folder-save-result',JSON.stringify({failed:true}));}
-        } else if (command.startsWith('restore:')) {
+        else if (command.startsWith('cheat-request:')) window.PadPortLocalCheats?.message(command.slice(14));
+        else if (command.startsWith('cheat:')) window.PadPortLocalCheats?.run(command.slice(6));
+        else if (command.startsWith('dialogue-state:')) window.PadPortOfflineDialogue?.state(command.slice(15));
+        else if (command.startsWith('dialogue-result:')) {
+            try {const r=JSON.parse(command.slice(16));window.PadPortOfflineDialogue?.result(r[0],r[1]);}catch(_){}
+        }
+        else if (command.startsWith('restore:')) {
             try { pad.restore(JSON.parse(command.slice(8))); } catch (error) { post('save-error', error.message); }
         }
     });
@@ -29,6 +32,11 @@
         snapshot: () => snapshot,
         log: message => post('log', message),
         exportReady: payload => post('export', payload),
+        autoControls: message => post('auto-controls',message),
+        cheatReply: payload => post('cheat-reply', payload),
+        cheatResult: status => post('cheat-result', status),
+        dialogueReady: () => post('dialogue-ready', ''),
+        translate: (id,text) => post('translate', JSON.stringify([id,text])),
         folderSaveResult: message => post('folder-save-result', message),
         importReady: () => post('imported', ''),
         saveError: message => post('save-error', message),

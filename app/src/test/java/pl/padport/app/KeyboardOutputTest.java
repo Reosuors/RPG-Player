@@ -63,6 +63,24 @@ public class KeyboardOutputTest {
         assertFalse(ControllerOutputSettings.read(file).keyboard);assertEquals(KeyEvent.KEYCODE_Z,ControllerOutputSettings.read(file).keys[0]);
         assertFalse(new File(file+".tmp").exists());
     }
+    @Test public void detectedZxWasdProducesRepresentativeTransitions() {
+        var detected=ControllerOutputSettings.detect("[90,88,87,83,65,68]");assertNotNull(detected);assertTrue(detected.keyboard);
+        State state=new State();state.buttons[0]=1;state.buttons[1]=1;state.axes[0]=-1;state.axes[1]=-1;
+        assertEquals(Set.of(KeyEvent.KEYCODE_Z,KeyEvent.KEYCODE_X,KeyEvent.KEYCODE_W,KeyEvent.KEYCODE_A),KeyboardMapping.pressed(state,detected.keys));
+        KeyboardTransitions transitions=new KeyboardTransitions();
+        assertEquals(4,transitions.update(KeyboardMapping.pressed(state,detected.keys)).size());
+        assertTrue(transitions.update(Set.of()).stream().allMatch(e->!e.down()));
+        assertNull(ControllerOutputSettings.detect("[90,90,87,83,65,68]"));
+        assertNull(ControllerOutputSettings.detect("[90,88]"));
+    }
+    @Test public void touchPickerOffersLettersArrowsStandardKeysAndDigits() {
+        for(int i=0;i<26;i++)assertTrue(KeyboardMapping.allowed(KeyEvent.KEYCODE_A+i));
+        for(int i=0;i<10;i++)assertTrue(KeyboardMapping.allowed(KeyEvent.KEYCODE_0+i));
+        for(int code : new int[]{KeyEvent.KEYCODE_DPAD_LEFT,KeyEvent.KEYCODE_ENTER,KeyEvent.KEYCODE_ESCAPE,
+            KeyEvent.KEYCODE_TAB,KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SLASH}) {
+            assertTrue(KeyboardMapping.allowed(code)); assertNotEquals("—",KeyboardMapping.label(code));
+        }
+    }
     @Test public void invalidConfigurationFallsBackToClassic() throws Exception {
         File file=temp.newFile();Files.write(file.toPath(),"broken JSON".getBytes(StandardCharsets.UTF_8));
         ControllerOutputSettings.Config config=ControllerOutputSettings.read(file);

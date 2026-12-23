@@ -26,9 +26,25 @@ final class KeyboardMapping {
         for(int i=0;i<26;i++)keys.add(new Key(KeyEvent.KEYCODE_A+i,String.valueOf((char)('A'+i))));
         for(int i=0;i<10;i++)keys.add(new Key(KeyEvent.KEYCODE_0+i,Integer.toString(i)));
         for(int i=0;i<12;i++)keys.add(new Key(KeyEvent.KEYCODE_F1+i,"F"+(i+1)));
+        keys.addAll(List.of(new Key(KeyEvent.KEYCODE_CAPS_LOCK,"Caps Lock"),new Key(KeyEvent.KEYCODE_NUM_LOCK,"Num Lock"),
+            new Key(KeyEvent.KEYCODE_MINUS,"-"),new Key(KeyEvent.KEYCODE_EQUALS,"="),new Key(KeyEvent.KEYCODE_LEFT_BRACKET,"["),
+            new Key(KeyEvent.KEYCODE_RIGHT_BRACKET,"]"),new Key(KeyEvent.KEYCODE_BACKSLASH,"\\"),new Key(KeyEvent.KEYCODE_SEMICOLON,";"),
+            new Key(KeyEvent.KEYCODE_APOSTROPHE,"'"),new Key(KeyEvent.KEYCODE_COMMA,","),new Key(KeyEvent.KEYCODE_PERIOD,"."),
+            new Key(KeyEvent.KEYCODE_SLASH,"/"),new Key(KeyEvent.KEYCODE_GRAVE,"`"),new Key(KeyEvent.KEYCODE_NUMPAD_ENTER,"Numpad Enter")));
+        for(int i=0;i<10;i++)keys.add(new Key(KeyEvent.KEYCODE_NUMPAD_0+i,"Numpad "+i));
         keys.add(new Key(KeyEvent.KEYCODE_SHIFT_RIGHT,"Right Shift"));keys.add(new Key(KeyEvent.KEYCODE_CTRL_RIGHT,"Right Ctrl"));
         keys.add(new Key(KeyEvent.KEYCODE_ALT_RIGHT,"Right Alt"));
         return Collections.unmodifiableList(keys);
+    }
+    static int fromWebKey(int value) {
+        if(value>=65&&value<=90)return KeyEvent.KEYCODE_A+value-65;
+        if(value>=48&&value<=57)return KeyEvent.KEYCODE_0+value-48;
+        return switch(value){
+            case 13 -> KeyEvent.KEYCODE_ENTER; case 27 -> KeyEvent.KEYCODE_ESCAPE; case 32 -> KeyEvent.KEYCODE_SPACE;
+            case 37 -> KeyEvent.KEYCODE_DPAD_LEFT; case 38 -> KeyEvent.KEYCODE_DPAD_UP;
+            case 39 -> KeyEvent.KEYCODE_DPAD_RIGHT; case 40 -> KeyEvent.KEYCODE_DPAD_DOWN;
+            default -> 0;
+        };
     }
     static boolean allowed(int code){return code==0||KEYS.stream().anyMatch(k->k.code()==code);}
     static String label(int code){return KEYS.stream().filter(k->k.code()==code).map(Key::label).findFirst().orElse("—");}

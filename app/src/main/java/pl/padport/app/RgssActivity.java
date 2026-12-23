@@ -44,6 +44,7 @@ public class RgssActivity extends SDLActivity {
     private final Set<Integer> held = new TreeSet<>();
     private ControllerHub controllers;
     private RgssRuntime runtime;
+    private CheatCatalog cheats;
     private DualScreenSession dualScreen;
     private RgssCompanionBridge companionBridge;
     private static boolean webDataPrepared;
@@ -51,6 +52,7 @@ public class RgssActivity extends SDLActivity {
     private TextView status;
     private Button menuButton;
     private VirtualControllerView virtualControls;
+    private QuickTouchToggle quickTouch;
     private AlertDialog menu;
     private boolean prepared, started, guideDown, touching, nativeRunning, restoringBackup;
     private final Runnable hideMenuButton = () -> { if (menuButton != null && menu == null && !touching) menuButton.setVisibility(View.INVISIBLE); };
@@ -83,6 +85,7 @@ public class RgssActivity extends SDLActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         gameId = getIntent().getStringExtra("game");
         controllers = new ControllerHub(this);
+        if(gameId!=null&&gameId.matches("[0-9a-f]{24}"))controllers.game(gameId);
         controllers.onChange = this::padChanged;
         controllers.start();
 
@@ -106,6 +109,11 @@ public class RgssActivity extends SDLActivity {
         bp.addRule(RelativeLayout.ALIGN_PARENT_END);
         bp.setMargins(0, Ui.dp(this, 8), Ui.dp(this, 10), 0);
         mLayout.addView(menuButton, bp);
+        quickTouch=new QuickTouchToggle(this,this::refreshVirtualController);
+        RelativeLayout.LayoutParams tp=new RelativeLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48));
+        tp.addRule(RelativeLayout.ALIGN_PARENT_TOP);tp.addRule(RelativeLayout.ALIGN_PARENT_END);
+        tp.setMarginEnd(Ui.dp(this,68));tp.topMargin=Ui.dp(this,8);
+        mLayout.addView(quickTouch.button,tp);quickTouch.button.setVisibility(View.GONE);
         menuButton.setVisibility(View.INVISIBLE);
 
         worker.execute(this::prepare);
@@ -134,6 +142,7 @@ public class RgssActivity extends SDLActivity {
             if(companion)Os.setenv("PADPORT_TTM_COMPANION",new File(runtime.base,"companion").getAbsolutePath(),true);
             if(config!=null){
                 Os.setenv("PADPORT_SAVE_DIR", runtime.saves.getAbsolutePath(), true);
+                Os.setenv("PADPORT_CHEAT_DIR",runtime.base.getAbsolutePath(),true);
                 GAME_PATH = config.getAbsolutePath();
             }
             runOnUiThread(() -> {
@@ -269,7 +278,9 @@ public class RgssActivity extends SDLActivity {
     private void refreshVirtualController() {
         if (virtualControls != null) {
             virtualControls.reloadLayout();
-            virtualControls.configure(prepared && VirtualControllerSettings.enabled(this), nativeRunning && menu == null && hasWindowFocus());
+            boolean focus=nativeRunning&&menu==null&&hasWindowFocus();
+            boolean show=quickTouch!=null&&quickTouch.show(prepared,VirtualControllerSettings.enabled(this),focus);
+            virtualControls.configure(show,focus);
         }
     }
 
@@ -325,6 +336,11 @@ public class RgssActivity extends SDLActivity {
             getString(R.string.diagnostics_copy_log), getString(R.string.rgss_exit_game), getString(R.string.customize_touch_controls)};
         LinearLayout settings=Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this,enabled->refreshVirtualController()));
+        settings.addView(Ui.button(this,R.string.cheats_title,()->{
+            menu.dismiss();
+            if(classicEngine())new AlertDialog.Builder(this).setTitle(R.string.cheats_title).setMessage(R.string.cheats_classic_unavailable).setPositiveButton(R.string.ok,null).show();
+            else {if(cheats==null)cheats=new CheatCatalog(this,title,this::nativeCheat);cheats.open();}
+        }));
         settings.addView(DualScreenOptions.controls(this,Library.get(this,gameId),()->{}));
         menu = Ui.menuDialog(this,title,items,settings, (d, n) -> {
             if (n == 1) {
@@ -344,6 +360,31 @@ public class RgssActivity extends SDLActivity {
             if (!isFinishing()) { startIfReady(); showMenuButton(); }
         });
         menu.show();
+    }
+
+    private boolean cheatPending;
+    private void nativeCheat(String payload){
+        if(runtime==null||classicEngine()||payload==null||payload.length()>200||cheatPending)return;
+        cheatPending=true;
+        worker.execute(()->{
+            File request=new File(runtime.base,"cheat-request.txt"),reply=new File(runtime.base,"cheat-reply.txt");
+            String data="";
+            try {
+                reply.delete();
+                RgssRuntime.writeAtomic(request,payload.getBytes(StandardCharsets.UTF_8));
+                long until=android.os.SystemClock.elapsedRealtime()+2000;
+                while(android.os.SystemClock.elapsedRealtime()<until&&!Thread.currentThread().isInterrupted()){
+                    if(reply.isFile()){
+                        try(InputStream in=new FileInputStream(reply)){
+                            data=new String(RgssGame.readAll(in,150000),StandardCharsets.UTF_8);break;
+                        }
+                    }
+                    Thread.sleep(65);
+                }
+            }catch(Exception ignored){}finally{request.delete();reply.delete();}
+            String result=data;
+            runOnUiThread(()->{cheatPending=false;if(cheats!=null&&!result.isEmpty())cheats.reply(result);});
+        });
     }
 
     private void showLog() {

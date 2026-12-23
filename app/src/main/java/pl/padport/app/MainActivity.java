@@ -51,9 +51,8 @@ public class MainActivity extends LocalizedActivity {
         root=Ui.screen(this);
         Button add=Ui.primaryButton(this,getString(scanning?R.string.indexing:R.string.add_game_short),R.drawable.ic_add,this::pickFolder);
         add.setEnabled(!scanning);
-        ImageButton controllers=Ui.iconButton(this,R.drawable.ic_gamepad,getString(R.string.controllers_button),
-            ()->startActivity(new Intent(this,ControllerActivity.class)));
-        root.addView(Ui.topBar(this,Ui.wordmark(this),controllers,add));
+        ImageButton options=Ui.iconButton(this,R.drawable.ic_settings,getString(R.string.app_settings_title),this::settings);
+        root.addView(Ui.topBar(this,Ui.wordmark(this),options,add));
         List<JSONObject> games=Library.all(this);
         int width=getResources().getConfiguration().screenWidthDp-44;
         boolean wide=width>=560;
@@ -90,6 +89,16 @@ public class MainActivity extends LocalizedActivity {
         artworkObserver=root.getViewTreeObserver();artworkObserver.addOnScrollChangedListener(artworkScroll);
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->loadVisibleArtwork());
         root.post(this::loadVisibleArtwork);
+    }
+    private void settings(){
+        LinearLayout preferences=Ui.column(this);
+        preferences.addView(VirtualControllerSettings.checkbox(this,ignored->{}));
+        preferences.addView(DisplayRate.checkbox(this));
+        Ui.menuDialog(this,getString(R.string.app_settings_title),
+            new String[]{getString(R.string.controllers_button),getString(R.string.dialogue_title),getString(R.string.close)},preferences,(dialog,n)->{
+                if(n==0)startActivity(new Intent(this,ControllerActivity.class));
+                else if(n==1)DialogueSettings.show(this,null,()->false,ignored->{},()->{});
+            }).show();
     }
     private GameCard card(JSONObject game,GameCard.Style style,boolean wide){
         // Engine is read at launch time, so a change in the ⋮ menu applies to the next Play.

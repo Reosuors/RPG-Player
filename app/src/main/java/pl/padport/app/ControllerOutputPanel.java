@@ -12,17 +12,21 @@ final class ControllerOutputPanel extends LinearLayout {
     private final Activity activity;
     private final Runnable changed;
     private ControllerOutputSettings.Config config;
+    private final String gameId;
+    private final RadioButton automatic;
     private final RadioGroup modes;
     private final RadioButton gamepad,keyboard;
     private final TextView hint;
     private final Button edit;
     private boolean updating;
 
-    ControllerOutputPanel(Activity activity,Runnable changed){
-        super(activity);this.activity=activity;this.changed=changed;setOrientation(VERTICAL);
-        config=ControllerOutputSettings.load(activity);
+    ControllerOutputPanel(Activity activity,String gameId,Runnable changed){
+        super(activity);this.activity=activity;this.gameId=gameId;this.changed=changed;setOrientation(VERTICAL);
+        config=gameId==null?ControllerOutputSettings.load(activity):ControllerOutputSettings.gameOverride(activity,gameId);
         // Heading ("Control mode") is the section label above the card in ControllerActivity.
         modes=new RadioGroup(activity);
+        automatic=new RadioButton(activity);automatic.setId(View.generateViewId());automatic.setText(R.string.control_mode_auto_game);
+        if(gameId!=null)modes.addView(automatic);
         gamepad=new RadioButton(activity);gamepad.setId(View.generateViewId());gamepad.setText(R.string.control_mode_gamepad);
         keyboard=new RadioButton(activity);keyboard.setId(View.generateViewId());keyboard.setText(R.string.control_mode_keyboard);
         modes.addView(gamepad);modes.addView(keyboard);addView(modes);
@@ -30,16 +34,23 @@ final class ControllerOutputPanel extends LinearLayout {
         edit=Ui.button(activity,R.string.keyboard_bindings,this::showBindings);addView(edit);
         render();
         modes.setOnCheckedChangeListener((group,id)->{
-            if(updating)return;config.keyboard=id==keyboard.getId();save();render();
+            if(updating)return;
+            if(gameId!=null&&id==automatic.getId()) config=null;
+            else {
+                if(config==null)config=ControllerOutputSettings.load(activity);
+                config.keyboard=id==keyboard.getId();
+            }
+            save();render();
         });
     }
     private void render(){
-        updating=true;modes.check(config.keyboard?keyboard.getId():gamepad.getId());updating=false;
-        hint.setVisibility(config.keyboard?VISIBLE:GONE);edit.setVisibility(config.keyboard?VISIBLE:GONE);
+        updating=true;modes.check(config==null?automatic.getId():config.keyboard?keyboard.getId():gamepad.getId());updating=false;
+        boolean active=config!=null&&config.keyboard;
+        hint.setVisibility(active?VISIBLE:GONE);edit.setVisibility(active?VISIBLE:GONE);
     }
     private void save(){
-        try{ControllerOutputSettings.save(activity,config);changed.run();}
-        catch(IOException e){config=ControllerOutputSettings.load(activity);Toast.makeText(activity,R.string.controller_setting_error,Toast.LENGTH_LONG).show();}
+        try{ControllerOutputSettings.gameSave(activity,gameId,config);changed.run();}
+        catch(IOException e){config=gameId==null?ControllerOutputSettings.load(activity):ControllerOutputSettings.gameOverride(activity,gameId);Toast.makeText(activity,R.string.controller_setting_error,Toast.LENGTH_LONG).show();}
     }
     private String keyName(int key){return key==0?activity.getString(R.string.key_unassigned):KeyboardMapping.label(key);}
     private void showBindings(){
@@ -53,16 +64,9 @@ final class ControllerOutputPanel extends LinearLayout {
         }).setNegativeButton(R.string.close,null).show();
     }
     private void chooseKey(int button,String label){
-        String[] names=new String[KeyboardMapping.KEYS.size()+1];names[0]=activity.getString(R.string.key_unassigned);
-        int selected=config.keys[button]==0?0:-1;
-        for(int i=0;i<KeyboardMapping.KEYS.size();i++){
-            KeyboardMapping.Key key=KeyboardMapping.KEYS.get(i);names[i+1]=key.label();if(key.code()==config.keys[button])selected=i+1;
-        }
-        new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.keyboard_key_for,label))
-            .setSingleChoiceItems(names,selected,(dialog,index)->{
-                config.keys[button]=index==0?0:KeyboardMapping.KEYS.get(index-1).code();save();dialog.dismiss();showBindings();
-            }).setNeutralButton(R.string.keyboard_capture_key,(dialog,which)->captureKey(button,label))
-            .setNegativeButton(R.string.cancel,(dialog,which)->showBindings()).setOnCancelListener(dialog->showBindings()).show();
+        KeyboardKeyPicker.show(activity,label,config.keys[button],key->{
+            config.keys[button]=key;save();showBindings();
+        },()->captureKey(button,label));
     }
     private void captureKey(int button,String label){
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.keyboard_key_for,label))

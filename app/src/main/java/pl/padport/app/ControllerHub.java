@@ -19,7 +19,8 @@ final class ControllerHub implements InputManager.InputDeviceListener {
     private final Pad[] pads = new Pad[4];
     final VirtualPadState virtualPad=new VirtualPadState();
     private boolean paused;
-    private ControllerOutputSettings.Config output;
+    private ControllerOutputSettings.Config output, automatic;
+    private String gameId;
     private long revision;
     private volatile String snapshot = "{\"revision\":0,\"paused\":false,\"pads\":[]}";
     Runnable onChange = () -> {};
@@ -35,6 +36,19 @@ final class ControllerHub implements InputManager.InputDeviceListener {
         context = c; manager = (InputManager)c.getSystemService(Context.INPUT_SERVICE);
         output=ControllerOutputSettings.load(c);
         lastEvent=c.getString(R.string.controller_idle);
+    }
+    void game(String id) {
+        gameId=id;
+        automatic=null;
+        refresh();
+    }
+    void automatic(String payload) {
+        if(gameId==null)return;
+        automatic=ControllerOutputSettings.detect(payload);
+        var next=ControllerOutputSettings.effective(context,gameId,automatic);
+        if(next.keyboard==output.keyboard && Arrays.equals(next.keys,output.keys))return;
+        output=next;
+        clear(paused);
     }
     void start() {
         manager.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
@@ -63,7 +77,7 @@ final class ControllerHub implements InputManager.InputDeviceListener {
         return virtualPad.mergeAxis(index,value);
     }
     void refresh() {
-        output=ControllerOutputSettings.load(context);
+        output=ControllerOutputSettings.effective(context,gameId,automatic);
         for (int i = 0; i < pads.length; i++) {
             if (pads[i] == null) continue;
             InputDevice d = InputDevice.getDevice(pads[i].device.getId());

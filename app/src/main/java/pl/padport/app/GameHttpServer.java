@@ -38,6 +38,11 @@ final class GameHttpServer implements Closeable {
     volatile java.util.function.Supplier<String> dualPoll=()->"{\"active\":false}";
     volatile Consumer<String> dualSnapshot=payload->{};
     volatile Consumer<String> folderSaveResult=payload->{};
+    volatile Consumer<String> autoControls=payload->{};
+    volatile Runnable dialogueReady=()->{};
+    volatile Consumer<String> translate=payload->{};
+    volatile Consumer<String> cheatResult=payload->{};
+    volatile Consumer<String> cheatReply=payload->{};
 
     GameHttpServer(Context context, GameSource source, Consumer<String> log) throws IOException {
         this.context = context; this.source = source; this.log = log;
@@ -215,6 +220,21 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/events": return events(out);
                 case "__padport__/log": log.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
                 case "__padport__/export": exported.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
+                case "__padport__/auto-controls":
+                    if (r.body.length <= 128) autoControls.accept(new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",new byte[0]); return true;
+                case "__padport__/dialogue-ready":
+                    if("POST".equals(r.method))dialogueReady.run();
+                    bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-reply":
+                    if("POST".equals(r.method)&&r.body.length<=150000)cheatReply.accept(new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-result":
+                    if("POST".equals(r.method)&&r.body.length<=16)cheatResult.accept(new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/translate":
+                    if("POST".equals(r.method)&&r.body.length<=2200)translate.accept(new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",new byte[0]);return true;
                 case "__padport__/folder-save-result": folderSaveResult.accept(new String(r.body,StandardCharsets.UTF_8)); bytes(out,r,"text/plain",new byte[0]); return true;
                 case "__padport__/imported": imported.run(); bytes(out, r, "text/plain", new byte[0]); return true;
                 case "__padport__/save-error": saveError.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
@@ -225,6 +245,7 @@ final class GameHttpServer implements Closeable {
                     GameCompat.config(config,source);
                     String js = "window.__PADPORT_CONFIG__=" + config + ";\n" + new String(asset("gecko-host.js"), StandardCharsets.UTF_8) + "\n"
                         + new String(asset("ui-strings.js"), StandardCharsets.UTF_8) + "\n" + new String(asset("bridge.js"), StandardCharsets.UTF_8)
+                        + "\n" + new String(asset("auto-controls.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("folder-saves.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("mv-json-diagnostics.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("game-compat.js"),StandardCharsets.UTF_8)
@@ -232,6 +253,7 @@ final class GameHttpServer implements Closeable {
                         + "\n" + new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8);
+                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8);
                     bytes(out, r, "application/javascript; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                     return true;
                 }

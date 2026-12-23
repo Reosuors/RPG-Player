@@ -1,0 +1,15 @@
+Offline English-to-Arabic translation model
+Weights: Helsinki-NLP / University of Helsinki, OPUS-MT, Marian English-to-Arabic.
+Upstream revision: 03087980e8ce753d64b3248ed0a912444545b840.
+https://huggingface.co/Helsinki-NLP/opus-mt-en-ar
+ONNX format conversion and INT8 quantization: client-onnx-hub, revision
+692f14c2c2c98e27f627bbf572076bf9a7dda345. Both declare Apache License 2.0.
+https://huggingface.co/client-onnx-hub/opus-mt-en-ar
+Tiedemann, J., and Thottingal, S. (2020), OPUS-MT: Building open translation
+services for the World. EAMT 2020. https://aclanthology.org/2020.eamt-1.61/
+The model is downloaded on request; no model weights are bundled in this APK.
+
+ONNX Runtime Android v1.22.0 (Microsoft), MIT License.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+Unmodified official Maven runtime. The app uses its local CPU execution provider.
+See ONNXRUNTIME-LICENSE.txt and ONNXRUNTIME-THIRD-PARTY.txt.

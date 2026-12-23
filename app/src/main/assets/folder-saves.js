@@ -38,11 +38,23 @@
             throw error;
         } finally {importing = false;}
     }
-    window.PadPortFolderSaves = Object.freeze({merge, async run(batch) {
-        const host = window.PadPortHost;
-        try {
-            window.PadPort.pause();
-            host.folderSaveResult(JSON.stringify(await merge(batch)));
-        } catch (error) {host.folderSaveResult(JSON.stringify({failed:true}));}
-    }});
+    function installAuto() {
+        const batch = window.__PADPORT_CONFIG__.folderSaves;
+        const boot = window.Scene_Boot?.prototype;
+        if (!batch?.slots?.length || !boot || typeof boot.isReady !== 'function') return;
+        const ready = boot.isReady;
+        let started = false, finished = false;
+        boot.isReady = function(...args) {
+            if (!ready.apply(this, args)) return false;
+            if (!started) {
+                started = true;
+                merge(batch).then(
+                    result => window.PadPortHost?.folderSaveResult?.(JSON.stringify(result)),
+                    () => window.PadPortHost?.folderSaveResult?.(JSON.stringify({failed:true}))
+                ).finally(() => { finished = true; });
+            }
+            return finished;
+        };
+    }
+    window.PadPortFolderSaves = Object.freeze({merge, installAuto});
 })();

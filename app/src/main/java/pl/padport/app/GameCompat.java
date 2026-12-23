@@ -37,13 +37,17 @@ final class GameCompat {
 
     /** Returns null when a normal asset response (and its real HTTP status) is needed. */
     static byte[] plugin(GameSource source, String path, java.util.function.Function<String,String> shimAsset) {
-        if (source == null || !patchesPlugin(source.engine,path)) return null;
+        if (source == null) return null;
+        boolean saveBoot = source.autoFolderSaves != null && source.autoFolderSaves.slots().length() > 0
+            && path.equalsIgnoreCase("js/rmmz_scenes.js");
+        if (!saveBoot && !patchesPlugin(source.engine,path)) return null;
         if (path.equalsIgnoreCase(DKTOOLS) && source.entry("js/plugins/DKTools_Localization.js")==null) return null;
         GameSource.Entry entry=source.entry(path);
         if(entry==null || entry.size()>MAX_PATCH_PLUGIN)return null;
         try{
             String code=new String(source.read(path,MAX_PATCH_PLUGIN),StandardCharsets.UTF_8);
             String fixed=rewritePlugin(path,code,shimAsset);
+            if (saveBoot) fixed += "\nwindow.PadPortFolderSaves?.installAuto();\n";
             if(path.equalsIgnoreCase(DKTOOLS)&&isSnowman(source.title,source.engine)) {
                 String snowman=shimAsset.apply("snowman-dktools-compat.js");
                 if(snowman!=null&&!snowman.isEmpty())fixed+="\n"+snowman+"\n";
@@ -79,6 +83,8 @@ final class GameCompat {
     static JSONObject config(JSONObject config,GameSource source) throws Exception {
         String profile=source==null?"":profile(source.title,source.engine);
         config.put("compat",profile);
+        if (source != null && source.autoFolderSaves != null && source.autoFolderSaves.slots().length() > 0)
+            config.put("folderSaves", source.autoFolderSaves.toJson());
         if(ELDERFIELD.equals(profile)){
             // Cyclone-Steam and WTE_PluginToggleManager read process.* as soon as require exists.
             config.put("nodeShim",false);

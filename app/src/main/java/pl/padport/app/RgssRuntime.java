@@ -124,6 +124,10 @@ final class RgssRuntime {
             gameConf = RgssGame.withDefaultPreloads(RgssGame.mkxpConf(read(conf)), preloads);
         }
         JSONObject config = RgssGame.config(info, game.getAbsolutePath(), preload.getAbsolutePath(), gameJson, gameConf);
+        File cheats=new File(base,"padport_cheats.rb");
+        try(InputStream in=context.getAssets().open("rgss/padport_cheats.rb")){writeAtomic(cheats,RgssGame.readAll(in,1<<20));}
+        for(String name:Arrays.asList("cheat-request.txt","cheat-request.txt.tmp","cheat-reply.txt","cheat-reply.txt.tmp"))Files.deleteIfExists(new File(base,name).toPath());
+        config.getJSONArray("preloadScript").put(cheats.getAbsolutePath());
         if(DualScreenProfile.TO_THE_MOON.equals(DualScreenProfile.identify(source.title,source.engine))){
             File companion=new File(base,"padport_ttm_dual.rb");
             try(InputStream in=context.getAssets().open("rgss/padport_ttm_dual.rb")){writeAtomic(companion,RgssGame.readAll(in,1<<20));}

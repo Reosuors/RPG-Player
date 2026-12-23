@@ -9,6 +9,7 @@ Use JDK 17 and Android SDK 35. Set `JAVA_HOME` and `ANDROID_HOME`. From the repo
 ```sh
 python3 tools/fetch_rgss_engine.py
 python3 tools/fetch_easyrpg_engine.py
+python3 tools/fetch_dialogue_runtime.py
 ./gradlew assembleRelease
 ```
 
@@ -20,3 +21,19 @@ The resulting arm64 APK is unsigned; sign it using your own Android release key.
 * EasyRPG's [liblcf 0.8.1 source archive](https://easyrpg.org/downloads/player/0.8.1/liblcf-0.8.1.tar.gz) and [SDL 2.32.6 source](https://github.com/libsdl-org/SDL/tree/release-2.32.6). The [EasyRPG buildscripts](https://github.com/EasyRPG/Buildscripts), Android Gradle/CMake files and Player README describe the native build, dependencies and their licenses. The custom launcher host and shared SDL glue are in this repository.
 * mkxp-z Android Reworked 1.0.2: [exact source commit](https://github.com/BookerRues9/mkxp-z-android-reworked/tree/a36f0d6d77dc84bd531f5c4ce2a88a15337e1e3f). That tree contains native dependency versions (`deps.json`), `app/jni/get_deps.sh`, build instructions and licenses. This fork applies the single `mediump` to `highp` shader precision change spelled out in `tools/fetch_rgss_engine.py`. See `app/src/main/assets/rgss/NOTICE.txt`.
 * GeckoView 142.0.20250827004350 (MPL-2.0 and third-party licenses): [exact source revision from packaged `about:buildconfig`](https://hg.mozilla.org/releases/mozilla-release/rev/179e4da8d58fdece16dcbf164c80199917a5946e), not modified in this fork.
+
+## Private phone-test preview
+
+`./gradlew :app:assemblePreview` builds the ARM64 preview with Android's local
+test signer. The preview installs as `pl.padport.rpgplayer.preview` next to
+the stable app, with a separate game library, settings, and app-private save
+store. It is for installation testing, not a signed production update. The
+desktop dialogue prototype is not bundled in this APK.
+
+`./gradlew :app:assemblePreview -PcompactPreview` creates a smaller ARM64
+preview. It uses Android System WebView for MV/MZ in place of GeckoView.
+EasyRPG and mkxp-z remain included. The stable application is unchanged.
+
+## Offline dialogue translation
+
+ONNX Runtime Android 1.22.0 (MIT; [source and build instructions](https://github.com/microsoft/onnxruntime/tree/v1.22.0)) is an unmodified CPU inference dependency. `tools/fetch_dialogue_runtime.py` fetches the verified Android artifact. The optional model is Helsinki-NLP OPUS-MT English-to-Arabic, converted to quantized ONNX by [client-onnx-hub](https://huggingface.co/client-onnx-hub/opus-mt-en-ar/tree/692f14c2c2c98e27f627bbf572076bf9a7dda345), Apache 2.0, downloaded only after approval inside the app. Model attribution is in `app/src/main/assets/dialogue/NOTICE.txt`. No game dialogue is sent to that server. See `DialogueModelPack.java` for the pinned files.

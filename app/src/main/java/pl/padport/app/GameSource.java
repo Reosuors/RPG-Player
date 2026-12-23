@@ -25,6 +25,7 @@ final class GameSource {
     /** RPG Maker XP/VX/VX Ace (RGSS): executable base name and RGSS version; null/0 for MV/MZ. */
     String exec;
     int rgss;
+    FolderSaves.Candidate autoFolderSaves;
     static final String CLASSIC = "2000/2003";
     final Map<String,Entry> entries=new LinkedHashMap<>();
     final Map<String,String> caseIndex=new HashMap<>();

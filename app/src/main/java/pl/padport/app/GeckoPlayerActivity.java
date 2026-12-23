@@ -47,11 +47,14 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private ControllerHub controllers;
     private GameHttpServer server;
     private GameSource source;
+    private DialogueSession dialogue;
+    private CheatCatalog cheats;
     private DualScreenSession dualScreen;
     private GeckoView view;
     private GeckoSession session;
     private KeyboardDispatcher keyboard;
     private VirtualControllerView virtualControls;
+    private QuickTouchToggle quickTouch;
     private Button menuButton;
     private FrameLayout root;
     private AlertDialog menu;
@@ -81,6 +84,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                 JSONObject metadata = id == null ? null : Library.get(this, id);
                 if (metadata == null) throw new IOException(getString(R.string.game_not_in_library));
                 GameSource game = GameSource.restore(this, metadata);
+                game.autoFolderSaves = FolderSaves.scan(game);
                 GameHttpServer http = new GameHttpServer(getApplicationContext(), game, this::log);
                 runOnUiThread(() -> { if (isDestroyed()) http.close(); else start(game, http); });
             } catch (Exception e) {
@@ -94,7 +98,10 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     private void start(GameSource game, GameHttpServer http) {
+        if(cheats!=null){cheats.clear();cheats=null;}
+        if(dialogue!=null){dialogue.stop();dialogue=null;}
         source = game;
+        controllers.game(game.id);
         server = http;
         pageReady = false;
         if (keyboard != null) keyboard.clear();
@@ -114,12 +121,16 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                 session.reload();
             }
         });
-        server.folderSaveResult = response -> runOnUiThread(() -> {
-            if(!importingFolderSaves || isDestroyed() || session==null)return;
-            importingFolderSaves=false;
-            if(FolderSaveDialog.result(this,response)){pageReady=false;session.reload();}
-            else if(foreground)resumeGame();
+        server.autoControls = response -> runOnUiThread(() -> { if (!isDestroyed()) controllers.automatic(response); });
+        server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
+        server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
+        server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
+        server.translate=payload->runOnUiThread(()->{
+            if(dialogue==null||isDestroyed())return;
+            try{org.json.JSONArray value=new org.json.JSONArray(payload);dialogue.request(value.getInt(0),value.getString(1));}
+            catch(org.json.JSONException ignored){}
         });
+        server.folderSaveResult = response -> runOnUiThread(() -> FolderSaveDialog.result(this, response));
         server.saveError = message -> { exporting = false; runOnUiThread(() -> { if (!isDestroyed()) error(message); }); };
         controllers.onChange = () -> { server.publish(controllers.snapshot()); updateKeyboard(); };
         server.publish(controllers.snapshot());
@@ -173,6 +184,13 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         view = new GeckoView(this);
         view.setSession(session);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        if(DialogueSettings.supports(game)){
+            dialogue=new DialogueSession(this,game.id,
+                state->server.command("dialogue-state:"+state),
+                (id,value)->server.command("dialogue-result:["+id+","+LocalDialogue.quote(value)+"]"));
+            dialogue.initial();
+            cheats=new CheatCatalog(this,game.title,request->server.command("cheat-request:"+request));
+        }
         virtualControls = new VirtualControllerView(this, controllers);
         root.addView(virtualControls, new FrameLayout.LayoutParams(-1, -1));
         menuButton = Ui.button(this, "⋮", this::openMenu);
@@ -183,6 +201,10 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 48), Gravity.TOP | Gravity.END);
         bp.setMargins(0, Ui.dp(this, 8), Ui.dp(this, 10), 0);
         root.addView(menuButton, bp);
+        quickTouch=new QuickTouchToggle(this,this::refreshVirtualController);
+        FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48),Gravity.TOP|Gravity.END);
+        tp.setMarginEnd(Ui.dp(this,68));tp.topMargin=Ui.dp(this,8);
+        root.addView(quickTouch.button,tp);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int right = 0, left = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -320,7 +342,9 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (virtualControls != null) {
             virtualControls.setGameId(source != null ? source.id : null);
             virtualControls.reloadLayout();
-            virtualControls.configure(VirtualControllerSettings.enabled(this), foreground && menu == null && hasWindowFocus());
+            boolean focus=foreground&&menu==null&&hasWindowFocus();
+            boolean show=quickTouch!=null&&quickTouch.show(true,VirtualControllerSettings.enabled(this),focus);
+            virtualControls.configure(show,focus);
         }
     }
 
@@ -337,7 +361,6 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     private void resumeGame() {
-        if(importingFolderSaves)return;
         if(dualScreen!=null&&session!=null)dualScreen.resume();
         if (controllers != null) controllers.clear(false);
         if (session != null) session.setActive(true);
@@ -349,24 +372,19 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         updateKeyboard();
     }
 
-    private boolean importingFolderSaves;
-    private long folderImportAttempt;
-
     private void openMenu() {
-        if (menu != null || source == null || session == null || importingFolderSaves) return;
+        if (menu != null || source == null || session == null) return;
         pauseGame();
         String[] items = {getString(R.string.back_to_game), getString(R.string.controller_mapping), getString(R.string.customize_touch_controls), getString(R.string.export_saves),
             getString(R.string.import_saves), getString(R.string.diagnostics_copy_log), getString(R.string.back_to_library)};
-        if("MZ".equals(source.engine)){
-            items=java.util.Arrays.copyOf(items,items.length+1);
-            items[7]=getString(R.string.folder_saves_import);
-        }
         LinearLayout settings = Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this, enabled -> refreshVirtualController()));
         settings.addView(DisplayRate.checkbox(this));
+        if(dialogue!=null)settings.addView(Ui.button(this,getString(R.string.dialogue_title),()->{menu.dismiss();dialogue.open();}));
+        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();cheats.open();}));
         settings.addView(DualScreenOptions.controls(this, Library.get(this, source.id), () -> {}));
         menu = Ui.menuDialog(this, source.title + " · GeckoView", items, settings, (d, n) -> {
-            if (n == 1) startActivity(new Intent(this, ControllerActivity.class));
+            if (n == 1) startActivity(new Intent(this, ControllerActivity.class).putExtra("game",source.id));
             else if (n == 2) startActivity(new Intent(this, PadLayoutEditorActivity.class).putExtra("game", source.id));
             else if (n == 3) { exporting = true; if (server != null) server.command("exportSaves"); }
             else if (n == 4) {
@@ -375,20 +393,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
             }
             else if (n == 5) showLog();
             else if (n == 6) finish();
-            else if (n == 7) FolderSaveDialog.preview(this,worker,source,payload->{
-                if(server==null||!pageReady||importingFolderSaves){FolderSaveDialog.show(this,R.string.folder_saves_failed);return;}
-                importingFolderSaves=true;
-                long attempt=++folderImportAttempt;
-                pauseGame();
-                if(session!=null)session.setActive(true); // the paused page still needs to process storage I/O
-                server.command("folder-saves:"+payload);
-                menuHandler.postDelayed(()->{
-                    if(!importingFolderSaves||isDestroyed()||attempt!=folderImportAttempt)return;
-                    importingFolderSaves=false;
-                    if(foreground)resumeGame();
-                    FolderSaveDialog.show(this,R.string.folder_saves_failed);
-                },45000);
-            });
+
         });
         menu.setOnDismissListener(d -> { menu = null; if (foreground && !isFinishing()) resumeGame(); });
         menu.show();
@@ -469,6 +474,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (virtualControls != null) virtualControls.suspend();
         if (controllers != null) controllers.close();
         if (session != null) { session.close(); session = null; }
+        if(cheats!=null){cheats.clear();cheats=null;}
+        if(dialogue!=null){dialogue.stop();dialogue=null;}
         if (server != null) server.close();
         worker.shutdownNow();
         super.onDestroy();
