@@ -86,7 +86,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                 GameSource game = GameSource.restore(this, metadata);
                 game.autoFolderSaves = FolderSaves.scan(game);
                 GameHttpServer http = new GameHttpServer(getApplicationContext(), game, this::log);
-                runOnUiThread(() -> { if (isDestroyed()) http.close(); else start(game, http); });
+                runOnUiThread(() -> { if (isDestroyed() || isFinishing()) http.close(); else start(game, http); });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (!isDestroyed()) new AlertDialog.Builder(this).setTitle(R.string.launch_error)
@@ -149,7 +149,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         GeckoSession current = session;
         // Keyboard mode: generated keys go straight into Gecko, never back through the hub.
         keyboard = new KeyboardDispatcher(event -> {
-            if (session != current) return;
+            if (session != current || isFinishing()) return;
             SessionTextInput input = current.getTextInput();
             if (event.getAction() == KeyEvent.ACTION_DOWN) input.onKeyDown(event.getKeyCode(), event);
             else input.onKeyUp(event.getKeyCode(), event);
@@ -163,8 +163,9 @@ public class GeckoPlayerActivity extends LocalizedActivity {
             }
         });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
-            @Override public void onPageStart(GeckoSession s, String url) { pageReady = false; updateKeyboard(); }
+            @Override public void onPageStart(GeckoSession s, String url) { if(s==session&&!isFinishing()){pageReady = false; updateKeyboard();} }
             @Override public void onPageStop(GeckoSession s, boolean success) {
+                if(s!=session||isFinishing()||!success)return;
                 pageReady = true;
                 if (foreground && menu == null) resumeGame();
             }
@@ -262,7 +263,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         log("Gecko content process " + (crashed ? "crashed" : "was killed by the system"));
         pageReady = false;
         if (keyboard != null) keyboard.clear();
-        if (session != null) { session.close(); session = null; }
+        closeSession();
         if (view != null) { root.removeView(view); view = null; }
         if (menu != null) { menu.dismiss(); menu = null; }
         if (isFinishing() || isDestroyed()) return;
@@ -466,6 +467,18 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         new AlertDialog.Builder(this).setTitle(R.string.app_name).setMessage(message).setPositiveButton(R.string.ok, null).show();
     }
 
+    private void closeSession() {
+        GeckoSession previous=session;
+        session=null;
+        if(view!=null)view.releaseSession();
+        if(previous!=null)previous.close();
+    }
+
+    @Override public void finish() {
+        if(server!=null)server.close();
+        super.finish();
+    }
+
     @Override protected void onDestroy() {
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         menuHandler.removeCallbacks(hideMenuButton);
@@ -473,7 +486,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (keyboard != null) keyboard.clear();
         if (virtualControls != null) virtualControls.suspend();
         if (controllers != null) controllers.close();
-        if (session != null) { session.close(); session = null; }
+        closeSession();
         if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         if (server != null) server.close();

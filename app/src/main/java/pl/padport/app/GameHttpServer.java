@@ -30,6 +30,7 @@ final class GameHttpServer implements Closeable {
     private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
         Thread t = new Thread(r, "PadPort-http"); t.setDaemon(true); return t;
     });
+    private final Set<Socket> connections = ConcurrentHashMap.newKeySet();
     private final Set<BlockingQueue<String>> listeners = ConcurrentHashMap.newKeySet();
     private volatile String snapshot = IDLE;
     private volatile boolean closed;
@@ -45,13 +46,17 @@ final class GameHttpServer implements Closeable {
     volatile Consumer<String> cheatReply=payload->{};
 
     GameHttpServer(Context context, GameSource source, Consumer<String> log) throws IOException {
+        this(context,source,log,portFor(source.id));
+    }
+    /** Local server fixture and normal launch both use the same bind and lifecycle. */
+    GameHttpServer(Context context, GameSource source, Consumer<String> log,int port) throws IOException {
         this.context = context; this.source = source; this.log = log;
         byte[] random = new byte[16];
         new SecureRandom().nextBytes(random);
         StringBuilder t = new StringBuilder("t");
         for (byte b : random) t.append(String.format(Locale.ROOT, "%02x", b));
         token = t.toString();
-        socket = bind(portFor(source.id));
+        socket = bind(port);
         pool.execute(this::acceptLoop);
     }
 
@@ -88,15 +93,25 @@ final class GameHttpServer implements Closeable {
     @Override public void close() {
         closed = true;
         try { socket.close(); } catch (IOException ignored) { }
+        // A reused Gecko connection must never reach a prior session after re-entry.
+        for (Socket client : connections) closeClient(client);
         broadcast("");
         pool.shutdownNow();
+    }
+
+    private void closeClient(Socket client) {
+        try { client.close(); } catch (IOException ignored) { }
+        connections.remove(client);
     }
 
     private void acceptLoop() {
         while (!closed) {
             try {
                 Socket client = socket.accept();
-                pool.execute(() -> serve(client));
+                connections.add(client);
+                if (closed) { closeClient(client); break; }
+                try { pool.execute(() -> serve(client)); }
+                catch (RejectedExecutionException stopped) { closeClient(client); }
             } catch (IOException e) {
                 if (!closed) log.accept("HTTP accept: " + e);
             }
@@ -118,7 +133,7 @@ final class GameHttpServer implements Closeable {
             OutputStream out = new BufferedOutputStream(s.getOutputStream(), 65536);
             while (!closed) {
                 Request request = read(in);
-                if (request == null) return;
+                if (request == null || closed) return;
                 boolean keepAlive = !"close".equalsIgnoreCase(request.headers.get("connection"));
                 if (!handle(request, out)) return; // streaming responses own the socket
                 out.flush();
@@ -128,7 +143,7 @@ final class GameHttpServer implements Closeable {
             // idle keep-alive connection closed
         } catch (IOException e) {
             if (!closed) log.accept("HTTP: " + e);
-        }
+        } finally {connections.remove(client);}
     }
 
     private static String line(InputStream in) throws IOException {
@@ -182,7 +197,9 @@ final class GameHttpServer implements Closeable {
     }
 
     private void error(OutputStream out, Request r, int status, String reason) throws IOException {
-        if (status != 404 || !r.path.contains("favicon")) log.accept(status + " " + r.path);
+        String route=r.path.startsWith("/"+token+"/")?r.path.substring(token.length()+2):"unknown route";
+        int query=route.indexOf('?');if(query>=0)route=route.substring(0,query);
+        if (status != 404 || !route.contains("favicon")) log.accept(status + " " + route);
         writeError(out, r.method, status, reason);
     }
 
@@ -208,7 +225,11 @@ final class GameHttpServer implements Closeable {
         String raw = r.path;
         int query = raw.indexOf('?');
         if (query >= 0) raw = raw.substring(0, query);
-        if (!raw.startsWith(prefix)) { error(out, r, 403, "Forbidden"); return true; }
+        if (!raw.startsWith(prefix)) {
+            log.accept("403: request did not match the active game session");
+            writeError(out, r.method, 403, "Forbidden");
+            return true;
+        }
         String path;
         try { path = AssetPaths.normalize(URLDecoder.decode(raw.substring(prefix.length()).replace("+", "%2B"), "UTF-8")); }
         catch (IllegalArgumentException e) { error(out, r, 403, "Invalid path"); return true; }

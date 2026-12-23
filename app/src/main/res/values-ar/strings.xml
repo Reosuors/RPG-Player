@@ -224,4 +224,9 @@
     <string name="dialogue_download_network">انقطع الاتصال بخادم النموذج. اضغط على التنزيل مرة أخرى للمتابعة. ملفات اللعبة والحفظ لم تتغير.</string>
     <string name="dialogue_download_server">لم يرسل خادم النموذج ملفًا صالحًا للتنزيل. حاول لاحقًا. ملفات اللعبة والحفظ لم تتغير.</string>
     <string name="dialogue_download_integrity">لم يجتز ملف النموذج التحقق ولم يُثبَّت. جرّب التنزيل من جديد.</string>
+    <string name="dialogue_prepare_title">تحضير الحوار بالعربية</string>
+    <string name="dialogue_prepare_scan">جارٍ البحث عن حوارات اللعبة القياسية على هذا الجهاز…</string>
+    <string name="dialogue_prepare_progress">تم فحص %1$d من %2$d مقطع حوار</string>
+    <string name="dialogue_prepare_skip">العب الآن</string>
+    <string name="dialogue_prepare_partial">تم تحضير %1$d من %2$d مقطع حوار مدعوم. قد تبقى الأسطر الأخرى بلغتها الأصلية.</string>
 </resources>

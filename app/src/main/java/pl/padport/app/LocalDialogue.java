@@ -9,24 +9,28 @@ import org.json.JSONObject;
 
 /** App-private, native CPU inference. This class has no network or browser capability. */
 final class LocalDialogue {
-    private static final ExecutorService CPU=Executors.newSingleThreadExecutor(r->{
+    static final ExecutorService CPU=Executors.newSingleThreadExecutor(r->{
         Thread thread=new Thread(r,"PadPort-offline-translation");thread.setDaemon(true);return thread;
     });
     private final Activity activity;
     private final DialogueModelPack model;
+    private final String game;
+    private java.util.Map<String,String> prepared=java.util.Collections.emptyMap();
     private final Consumer<String> status;
     private final BiConsumer<Integer,String> translated;
     private MarianInference inference; // access only on CPU
     private volatile int generation;
     private boolean active,ready;
     private int pending;
-    LocalDialogue(Activity activity,DialogueModelPack model,Consumer<String> status,BiConsumer<Integer,String> translated){
-        this.activity=activity;this.model=model;this.status=status;this.translated=translated;
+    LocalDialogue(Activity activity,String game,DialogueModelPack model,Consumer<String> status,BiConsumer<Integer,String> translated){
+        this.activity=activity;this.game=game;this.model=model;this.status=status;this.translated=translated;
     }
     boolean ready(){return ready;}
     void start(){
         if(active||!model.ready())return;
-        final int epoch=++generation;active=true;status.accept("loading");
+        final int epoch=++generation;active=true;
+        prepared=DialogueWarmup.current(game);
+        ready=!prepared.isEmpty();status.accept(ready?"ready":"loading");
         CPU.execute(()->{
             if(epoch!=generation)return;
             try {
@@ -38,11 +42,15 @@ final class LocalDialogue {
                 activity.runOnUiThread(()->{if(epoch==generation){ready=true;status.accept("ready");}});
             }catch(Exception|LinkageError|OutOfMemoryError failed){
                 closeOnWorker();
-                activity.runOnUiThread(()->{if(epoch==generation){active=false;ready=false;status.accept("failed");}});
+                activity.runOnUiThread(()->{if(epoch==generation&&prepared.isEmpty()){active=false;ready=false;status.accept("failed");}});
             }
         });
     }
     void request(int id,String text){
+        if(active&&!prepared.isEmpty()){
+            String cached=prepared.get(DialogueBatch.key(text));
+            if(cached!=null){translated.accept(id,cached);return;}
+        }
         if(!ready||pending!=0){translated.accept(id,"");return;}
         final int epoch=generation;pending=id;
         CPU.execute(()->{
@@ -57,7 +65,7 @@ final class LocalDialogue {
     }
     static String quote(String value){return JSONObject.quote(value).replace("\u2028","\\u2028").replace("\u2029","\\u2029");}
     void stop(){
-        ++generation;active=false;ready=false;
+        ++generation;active=false;ready=false;prepared=java.util.Collections.emptyMap();
         if(pending!=0){int id=pending;pending=0;translated.accept(id,"");}
         CPU.execute(this::closeOnWorker);
     }

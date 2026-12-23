@@ -225,4 +225,9 @@
     <string name="dialogue_download_network">The connection to the model server was interrupted. Tap Download again to continue. Game files and saves are unchanged.</string>
     <string name="dialogue_download_server">The model server did not return a usable file. Try again later. Game files and saves are unchanged.</string>
     <string name="dialogue_download_integrity">The model file did not pass verification. It was not installed. Try the download again.</string>
+    <string name="dialogue_prepare_title">Prepare Arabic dialogue</string>
+    <string name="dialogue_prepare_scan">Looking for standard game dialogue on this phone…</string>
+    <string name="dialogue_prepare_progress">Checked %1$d of %2$d dialogue segments</string>
+    <string name="dialogue_prepare_skip">Play now</string>
+    <string name="dialogue_prepare_partial">Prepared %1$d of %2$d supported dialogue segments. Other lines can stay in the original language.</string>
 </resources>

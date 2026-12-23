@@ -15,7 +15,7 @@ final class DialogueSession {
     private volatile String latest="off";
     DialogueSession(Activity a,String game,Consumer<String> sendState,BiConsumer<Integer,String> sendResult){
         this.activity=a;this.game=game;this.outputState=sendState;
-        runtime=new LocalDialogue(a,new DialogueModelPack(a),s->{
+        runtime=new LocalDialogue(a,game,new DialogueModelPack(a),s->{
             latest=s;sendState.accept(s);
             if("failed".equals(s)&&!activity.isFinishing())Toast.makeText(activity,R.string.dialogue_failed,Toast.LENGTH_LONG).show();
         },(id,value)->{

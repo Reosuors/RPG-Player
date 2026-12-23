@@ -22,7 +22,7 @@ public class MainActivity extends LocalizedActivity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout root;
     private boolean scanning;
-    private boolean recentOrderChanged;
+    private boolean recentOrderChanged, preparing;
     private String artworkGame;
     private int generation;
     private final List<GameCard> cards=new ArrayList<>();
@@ -120,6 +120,13 @@ public class MainActivity extends LocalizedActivity {
         startActivityForResult(i,FOLDER);
     }
     private void launchGame(JSONObject game,Class<?> player){
+        if(preparing)return;
+        if(DialogueWarmup.shouldRun(this,game)){
+            preparing=true;DialogueWarmup.start(this,game,()->{preparing=false;openGame(game,player);});return;
+        }
+        openGame(game,player);
+    }
+    private void openGame(JSONObject game,Class<?> player){
         String id=game.optString("id");
         startActivity(new Intent(this,player).putExtra("game",id));
         Library.markPlayed(this,id);

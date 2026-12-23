@@ -7,6 +7,7 @@
     let snapshot = '{"revision":0,"paused":false,"pads":[]}';
     const post = (name, body) => fetch('__padport__/' + name, {method: 'POST', body: body == null ? '' : String(body)}).catch(() => {});
     const events = new EventSource('__padport__/events');
+    events.onopen = () => post('dialogue-ready','');
     events.onmessage = e => { snapshot = e.data; };
     events.addEventListener('cmd', e => {
         const pad = window.PadPort;

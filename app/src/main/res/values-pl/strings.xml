@@ -224,4 +224,9 @@
     <string name="dialogue_download_network">Połączenie z serwerem zostało przerwane. Naciśnij Pobierz ponownie, by wznowić. Pliki i zapisy gry są bez zmian.</string>
     <string name="dialogue_download_server">Serwer nie zwrócił poprawnego pliku modelu. Spróbuj później. Pliki i zapisy gry są bez zmian.</string>
     <string name="dialogue_download_integrity">Plik modelu nie przeszedł weryfikacji i nie został zainstalowany. Pobierz go ponownie.</string>
+    <string name="dialogue_prepare_title">Przygotuj dialogi po arabsku</string>
+    <string name="dialogue_prepare_scan">Wyszukiwanie standardowych dialogów gry na urządzeniu…</string>
+    <string name="dialogue_prepare_progress">Sprawdzono %1$d z %2$d fragmentów dialogu</string>
+    <string name="dialogue_prepare_skip">Graj teraz</string>
+    <string name="dialogue_prepare_partial">Przygotowano %1$d z %2$d obsługiwanych fragmentów. Pozostałe mogą zostać w oryginale.</string>
 </resources>
