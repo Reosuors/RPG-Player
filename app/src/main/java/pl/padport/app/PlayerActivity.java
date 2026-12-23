@@ -138,7 +138,7 @@ public class PlayerActivity extends LocalizedActivity {
         else keyboard.clear();
     }
     private void pauseGame(){if(dualScreen!=null)dualScreen.pause();js("if(window.LookOutsideDual)LookOutsideDual.disable();if(window.FearHungerDual)FearHungerDual.disable();if(window.ElderfieldDual)ElderfieldDual.disable()");menuHandler.removeCallbacks(hideMenuButton);touchingScreen=false;if(virtualControls!=null)virtualControls.suspend();if(controllers!=null)controllers.clear(true);js("PadPort.pause()");if(web!=null)web.onPause();}
-    private void resumeGame(){if(controllers!=null)controllers.clear(false);if(web!=null){web.onResume();js("PadPort.resume()");web.requestFocus();immersive();refreshVirtualController();showMenuButton();if(dualScreen!=null)dualScreen.resume();}}
+    private void resumeGame(){if(importingFolderSaves)return;if(controllers!=null)controllers.clear(false);if(web!=null){web.onResume();js("PadPort.resume()");web.requestFocus();immersive();refreshVirtualController();showMenuButton();if(dualScreen!=null)dualScreen.resume();}}
     private void refreshVirtualController(){
         if(virtualControls!=null){
             virtualControls.setGameId(source!=null?source.id:null);
@@ -146,11 +146,17 @@ public class PlayerActivity extends LocalizedActivity {
             virtualControls.configure(VirtualControllerSettings.enabled(this),foreground&&menu==null&&hasWindowFocus());
         }
     }
+    private boolean importingFolderSaves;
+    private long folderImportAttempt;
     private void openMenu(){
-        if(web==null || menu!=null)return;
+        if(web==null || menu!=null || importingFolderSaves)return;
         pauseGame();
         String[] options=source==null?new String[]{getString(R.string.back_to_test),getString(R.string.controller_mapping),getString(R.string.diagnostics_copy_log),getString(R.string.close_tester)}
             :new String[]{getString(R.string.back_to_game),getString(R.string.controller_mapping),getString(R.string.customize_touch_controls),getString(R.string.export_saves),getString(R.string.import_saves),getString(R.string.diagnostics_copy_log),getString(R.string.back_to_library)};
+        if(source!=null&&"MZ".equals(source.engine)){
+            options=java.util.Arrays.copyOf(options,options.length+1);
+            options[7]=getString(R.string.folder_saves_import);
+        }
         LinearLayout settings=Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this,enabled->refreshVirtualController()));
         if(source!=null)settings.addView(DisplayRate.checkbox(this));
@@ -162,6 +168,18 @@ public class PlayerActivity extends LocalizedActivity {
             else if(source!=null && n==4){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,IMPORT);}
             else if(n==(source==null?2:5))showLog();
             else if(n==(source==null?3:6))finish();
+            else if(source!=null&&n==7)FolderSaveDialog.preview(this,worker,source,payload->{
+                if(!webReady||importingFolderSaves){FolderSaveDialog.show(this,R.string.folder_saves_failed);return;}
+                importingFolderSaves=true;
+                long attempt=++folderImportAttempt;
+                js("PadPortFolderSaves.run(JSON.parse("+JSONObject.quote(payload)+"))");
+                menuHandler.postDelayed(()->{
+                    if(!importingFolderSaves||isDestroyed()||attempt!=folderImportAttempt)return;
+                    importingFolderSaves=false;
+                    if(foreground)resumeGame();
+                    FolderSaveDialog.show(this,R.string.folder_saves_failed);
+                },45000);
+            });
         });
         menu.setOnDismissListener(d->{menu=null;if(foreground&&!isFinishing())resumeGame();});menu.show();
     }
@@ -189,6 +207,12 @@ public class PlayerActivity extends LocalizedActivity {
                 startActivityForResult(intent,EXPORT);
             });
         }
+        @JavascriptInterface public void folderSaveResult(String result){runOnUiThread(()->{
+            if(!importingFolderSaves||isDestroyed()||web==null)return;
+            importingFolderSaves=false;
+            if(FolderSaveDialog.result(PlayerActivity.this,result)){webReady=false;web.reload();}
+            else if(foreground)resumeGame();
+        });}
         @JavascriptInterface public void importReady(){runOnUiThread(()->{if(web!=null&&!isDestroyed()){Toast.makeText(PlayerActivity.this,R.string.saves_restored,Toast.LENGTH_LONG).show();web.reload();}});}
         @JavascriptInterface public void saveError(String message){exporting=false;runOnUiThread(()->{if(!isDestroyed())error(message);});}
     }

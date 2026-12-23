@@ -170,4 +170,10 @@
     <string name="pad_editor_hint_game">Drag a button to move it; select one and use the slider to resize it. Saved for this game only.</string>
     <string name="pad_editor_hint_default">Drag a button to move it; select one and use the slider to resize it. Default for games without their own layout.</string>
     <string name="classic_wrong_engine">This folder is not an RPG Maker 2000/2003 game (RPG_RT.ldb and RPG_RT.lmt).</string>
+    <string name="folder_saves_import">Import saves from game folder</string>
+    <string name="folder_saves_none">No RPG Maker MZ save slots found. If you copied save files after adding this game, refresh the game files first.</string>
+    <string name="folder_saves_missing_index">Save slots were found, but their matching global.rmmzsave index is missing, mismatched or unreadable. Nothing was copied.</string>
+    <string name="folder_saves_preview">Compatible slots: %1$d. Unreadable or unverified slots: %2$d. Occupied slots will be left as they are, and original files will stay in the game folder. Import into empty slots?</string>
+    <string name="folder_saves_result">Imported: %1$d. Skipped: %2$d.</string>
+    <string name="folder_saves_failed">The folder save import could not be confirmed. Check the Load menu before trying again. Your source files were not changed.</string>
 </resources>

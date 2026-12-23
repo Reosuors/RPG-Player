@@ -169,4 +169,10 @@
     <string name="pad_editor_hint_game">اسحب أي زر لتحريكه، وحدّد زراً واستعمل الشريط لتكبيره أو تصغيره. يُحفظ لهذه اللعبة فقط.</string>
     <string name="pad_editor_hint_default">اسحب أي زر لتحريكه، وحدّد زراً واستعمل الشريط لتكبيره أو تصغيره. افتراضي للألعاب التي لا تملك تخطيطاً خاصاً.</string>
     <string name="classic_wrong_engine">هذا المجلد ليس للعبة RPG Maker 2000/2003. اختر المجلد الذي فيه RPG_RT.ldb وRPG_RT.lmt.</string>
+    <string name="folder_saves_import">استيراد الحفظ من مجلد اللعبة</string>
+    <string name="folder_saves_none">لم يُعثر على خانات حفظ RPG Maker MZ. إذا نسخت ملفات الحفظ بعد إضافة اللعبة، حدّث ملفات اللعبة أولاً.</string>
+    <string name="folder_saves_missing_index">وُجدت خانات حفظ، لكن ملف الفهرس المطابق global.rmmzsave مفقود أو غير مطابق أو غير قابل للقراءة. لم يُنسخ أي ملف.</string>
+    <string name="folder_saves_preview">الخانات المتوافقة: %1$d. الخانات غير المقروءة أو غير المؤكدة: %2$d. لن تُستبدل الخانات المشغولة وستبقى الملفات الأصلية كما هي. هل تريد الاستيراد إلى الخانات الفارغة؟</string>
+    <string name="folder_saves_result">تم الاستيراد: %1$d. تم التخطي: %2$d.</string>
+    <string name="folder_saves_failed">لم يتأكد استيراد الحفظ. تفقّد قائمة التحميل قبل المحاولة مجدداً. لم تتغيّر الملفات الأصلية.</string>
 </resources>

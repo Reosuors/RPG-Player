@@ -61,6 +61,7 @@ final class GameWebClient extends WebViewClient {
                 GameCompat.config(config,source);
                 return bytes("application/javascript",("window.__PADPORT_CONFIG__="+config+";\n"+
                     new String(asset("ui-strings.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("bridge.js"),StandardCharsets.UTF_8)+"\n"+
+                    new String(asset("folder-saves.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("mv-json-diagnostics.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("game-compat.js"),StandardCharsets.UTF_8)+"\n"+
                     new String(asset("look-outside-dual.js"),StandardCharsets.UTF_8)+"\n"+

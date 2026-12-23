@@ -16,7 +16,10 @@
         if (command === 'pause') pad.pause();
         else if (command === 'resume') pad.resume();
         else if (command === 'exportSaves') pad.exportSaves();
-        else if (command.startsWith('restore:')) {
+        else if (command.startsWith('folder-saves:')) {
+            try { if (!window.PadPortFolderSaves) throw Error(); PadPortFolderSaves.run(JSON.parse(command.slice(13))); }
+            catch (_) {post('folder-save-result',JSON.stringify({failed:true}));}
+        } else if (command.startsWith('restore:')) {
             try { pad.restore(JSON.parse(command.slice(8))); } catch (error) { post('save-error', error.message); }
         }
     });
@@ -26,6 +29,7 @@
         snapshot: () => snapshot,
         log: message => post('log', message),
         exportReady: payload => post('export', payload),
+        folderSaveResult: message => post('folder-save-result', message),
         importReady: () => post('imported', ''),
         saveError: message => post('save-error', message),
     };

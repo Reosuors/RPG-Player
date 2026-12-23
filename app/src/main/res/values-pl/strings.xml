@@ -154,4 +154,10 @@
     <string name="controller_section_touch">Kontroler ekranowy</string>
     <string name="controller_section_mapping">Mapowanie przycisków</string>
     <string name="last_played_now">Grane przed chwilą</string>
+    <string name="folder_saves_import">Importuj zapisy z folderu gry</string>
+    <string name="folder_saves_none">Nie znaleziono zapisów RPG Maker MZ. Jeśli skopiowano je po dodaniu gry, najpierw odśwież jej pliki.</string>
+    <string name="folder_saves_missing_index">Znaleziono zapisy, ale plik indeksu global.rmmzsave jest niedostępny, niezgodny lub nieczytelny. Nic nie skopiowano.</string>
+    <string name="folder_saves_preview">Zgodne zapisy: %1$d. Nieczytelne lub niezweryfikowane: %2$d. Zajęte miejsca i oryginalne pliki pozostaną bez zmian. Importować do pustych miejsc?</string>
+    <string name="folder_saves_result">Zaimportowano: %1$d. Pominięto: %2$d.</string>
+    <string name="folder_saves_failed">Nie udało się potwierdzić importu. Przed ponowieniem sprawdź menu wczytywania. Pliki źródłowe nie zostały zmienione.</string>
 </resources>

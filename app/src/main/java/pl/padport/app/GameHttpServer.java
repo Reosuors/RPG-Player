@@ -37,6 +37,7 @@ final class GameHttpServer implements Closeable {
     Runnable imported = () -> {};
     volatile java.util.function.Supplier<String> dualPoll=()->"{\"active\":false}";
     volatile Consumer<String> dualSnapshot=payload->{};
+    volatile Consumer<String> folderSaveResult=payload->{};
 
     GameHttpServer(Context context, GameSource source, Consumer<String> log) throws IOException {
         this.context = context; this.source = source; this.log = log;
@@ -211,6 +212,7 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/events": return events(out);
                 case "__padport__/log": log.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
                 case "__padport__/export": exported.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
+                case "__padport__/folder-save-result": folderSaveResult.accept(new String(r.body,StandardCharsets.UTF_8)); bytes(out,r,"text/plain",new byte[0]); return true;
                 case "__padport__/imported": imported.run(); bytes(out, r, "text/plain", new byte[0]); return true;
                 case "__padport__/save-error": saveError.accept(new String(r.body, StandardCharsets.UTF_8)); bytes(out, r, "text/plain", new byte[0]); return true;
                 case "__padport__/bridge.js": {
@@ -220,6 +222,7 @@ final class GameHttpServer implements Closeable {
                     GameCompat.config(config,source);
                     String js = "window.__PADPORT_CONFIG__=" + config + ";\n" + new String(asset("gecko-host.js"), StandardCharsets.UTF_8) + "\n"
                         + new String(asset("ui-strings.js"), StandardCharsets.UTF_8) + "\n" + new String(asset("bridge.js"), StandardCharsets.UTF_8)
+                        + "\n" + new String(asset("folder-saves.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("mv-json-diagnostics.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("game-compat.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("look-outside-dual.js"),StandardCharsets.UTF_8)
