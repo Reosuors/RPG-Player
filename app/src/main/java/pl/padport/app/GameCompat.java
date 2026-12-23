@@ -5,6 +5,10 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Collection;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -13,6 +17,8 @@ import java.util.regex.Pattern;
  */
 final class GameCompat {
     static final String ELDERFIELD="welcome-to-elderfield";
+    private static final String SNOWMAN_TITLE="Aeterna Nativitatis Noctibus 【Snowman's Miracle】";
+    private static final Pattern SNOWMAN_LANGUAGE_FILE=Pattern.compile("languages/(en|es|ita|fr|pt-br|ko)/([\\p{L}\\p{N} _().\\[\\]-]{1,120}\\.json)");
     private static final int MAX_TABLES=1000;
     /** FOSSIL redirects to FOSSILindex.html only if it is the first, enabled plugin. */
     private static final Pattern FOSSIL_FIRST=Pattern.compile(
@@ -38,6 +44,10 @@ final class GameCompat {
         try{
             String code=new String(source.read(path,MAX_PATCH_PLUGIN),StandardCharsets.UTF_8);
             String fixed=rewritePlugin(path,code,shimAsset);
+            if(path.equalsIgnoreCase(DKTOOLS)&&isSnowman(source.title,source.engine)) {
+                String snowman=shimAsset.apply("snowman-dktools-compat.js");
+                if(snowman!=null&&!snowman.isEmpty())fixed+="\n"+snowman+"\n";
+            }
             return fixed.equals(code)?null:fixed.getBytes(StandardCharsets.UTF_8);
         }catch(IOException e){return null;}
     }
@@ -75,7 +85,27 @@ final class GameCompat {
             // LookupTableComparison lists Tables/ only under NW.js; the browser path needs the file names.
             config.put("tables",tables(source));
         }
+        if(source!=null&&isSnowman(source.title,source.engine))
+            config.put("snowmanLanguageFolders",snowmanLanguageFolders(source.prefix,source.entries.keySet()));
         return config;
+    }
+
+    static boolean isSnowman(String title,String engine){return "MZ".equals(engine)&&SNOWMAN_TITLE.equals(title);}
+
+    /** Only names of direct, supported locale dictionaries in the selected index. */
+    static JSONObject snowmanLanguageFolders(String prefix,Collection<String> paths) throws Exception {
+        Map<String,TreeSet<String>> selected=new TreeMap<>();
+        for(String path:paths){
+            if(!path.startsWith(prefix))continue;
+            var match=SNOWMAN_LANGUAGE_FILE.matcher(path.substring(prefix.length()));
+            if(match.matches()){
+                var names=selected.computeIfAbsent(match.group(1),ignored->new TreeSet<>());
+                if(names.size()<64)names.add(match.group(2));
+            }
+        }
+        JSONObject result=new JSONObject();
+        for(var part:selected.entrySet())result.put(part.getKey(),new JSONArray(part.getValue()));
+        return result;
     }
 
     static JSONArray tables(GameSource source){

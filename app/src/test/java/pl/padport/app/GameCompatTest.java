@@ -49,6 +49,18 @@ public class GameCompatTest {
         assertEquals("code\ndktools-language-compat.js\n",GameCompat.rewritePlugin("js/plugins/DKTools.js","code",name->name));
     }
 
+    @Test public void snowmanFoldersUseOnlyTheSelectedGameAndDirectLanguageFiles() throws Exception {
+        assertTrue(GameCompat.isSnowman("Aeterna Nativitatis Noctibus 【Snowman's Miracle】","MZ"));
+        assertFalse(GameCompat.isSnowman("Aeterna Nativitatis Noctibus 【Snowman's Miracle】","MV"));
+        var folders=GameCompat.snowmanLanguageFolders("www/",java.util.List.of(
+            "www/languages/en/System.json","www/languages/en/Update No.1.json","www/languages/ko/[한국어].json",
+            "www/languages/en/nested/Secrets.json","www/languages/fr/#name.json","www/languages/en_new.json",
+            "www/languages/unwanted/System.json","languages/es/System.json"));
+        assertEquals(2,folders.length());
+        assertEquals("Update No.1.json",folders.getJSONArray("en").getString(1));
+        assertEquals("[한국어].json",folders.getJSONArray("ko").getString(0));
+    }
+
     /** ELDERFIELD_GAME=<folder>: PadPort's page must equal the FOSSILindex.html that FOSSIL writes under NW.js. */
     @Test public void realGameMatchesFossilGeneratedPage() throws Exception {
         String game=System.getenv("ELDERFIELD_GAME");
