@@ -219,4 +219,9 @@
     <string name="pad_editor_selected">Wybrano: %1$s</string>
     <string name="pad_editor_size">Rozmiar przycisku: %1$d%%</string>
     <string name="show_touch_controls">Pokaż przyciski dotykowe</string>
+    <string name="dialogue_download_percent">Pobieranie i sprawdzanie modelu… %1$d%%</string>
+    <string name="dialogue_download_storage">Za mało miejsca lub nie można zapisać modelu. Zwolnij miejsce i spróbuj ponownie. Pliki i zapisy gry są bez zmian.</string>
+    <string name="dialogue_download_network">Połączenie z serwerem zostało przerwane. Naciśnij Pobierz ponownie, by wznowić. Pliki i zapisy gry są bez zmian.</string>
+    <string name="dialogue_download_server">Serwer nie zwrócił poprawnego pliku modelu. Spróbuj później. Pliki i zapisy gry są bez zmian.</string>
+    <string name="dialogue_download_integrity">Plik modelu nie przeszedł weryfikacji i nie został zainstalowany. Pobierz go ponownie.</string>
 </resources>

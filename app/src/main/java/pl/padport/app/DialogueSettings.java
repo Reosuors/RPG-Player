@@ -48,22 +48,29 @@ final class DialogueSettings {
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(R.string.dialogue_title).setView(Ui.dialogContent(activity,view))
             .setNegativeButton(R.string.cancel,(d,n)->cancelled.set(true)).setOnCancelListener(d->cancelled.set(true)).show();
         Thread t=new Thread(()->{
-            boolean success=false;long[] last={0};
+            int error=R.string.dialogue_download_failed; boolean success=false;long[] last={0};
             try {
                 model.install(()->cancelled.get()||activity.isDestroyed(),bytes->{
                     long now=SystemClock.elapsedRealtime();if(now-last[0]<250&&bytes!=DialogueModelPack.SIZE)return;
                     last[0]=now;int percent=(int)(bytes*100/DialogueModelPack.SIZE);
-                    activity.runOnUiThread(()->{if(dialog.isShowing())bar.setProgress(percent);});
+                    activity.runOnUiThread(()->{if(dialog.isShowing()){bar.setProgress(percent);status.setText(activity.getString(R.string.dialogue_download_percent,percent));}});
                 });
                 success=true;
-            }catch(Exception ignored){}finally{DOWNLOADING.set(false);}
-            boolean installed=success;
+            }catch(DialogueModelPack.DownloadFailure ex){
+                error=switch(ex.problem){
+                    case STORAGE->R.string.dialogue_download_storage;
+                    case NETWORK->R.string.dialogue_download_network;
+                    case SERVER->R.string.dialogue_download_server;
+                    case INTEGRITY->R.string.dialogue_download_integrity;
+                };
+            }catch(java.io.IOException ignored){}finally{DOWNLOADING.set(false);}
+            boolean installed=success;int errorMessage=error;
             activity.runOnUiThread(()->{
                 if(activity.isDestroyed()||activity.isFinishing())return;
                 if(dialog.isShowing())dialog.dismiss();
                 if(cancelled.get())return;
                 if(installed)done.run();
-                else new AlertDialog.Builder(activity).setTitle(R.string.dialogue_title).setMessage(R.string.dialogue_download_failed).setPositiveButton(R.string.ok,null).show();
+                else new AlertDialog.Builder(activity).setTitle(R.string.dialogue_title).setMessage(errorMessage).setPositiveButton(R.string.ok,null).show();
             });
         },"PadPort-model-download");t.start();
     }

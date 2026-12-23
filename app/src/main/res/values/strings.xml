@@ -220,4 +220,9 @@
     <string name="cheats_state_for">%1$s: %2$s (%3$s)</string>
     <string name="cheats_no_entries">No compatible entries here. Try on the map after the game has loaded.</string>
     <string name="cheats_unchanged">No change. The item may be full or the character may resist the effect.</string>
+    <string name="dialogue_download_percent">Downloading and verifying the model… %1$d%%</string>
+    <string name="dialogue_download_storage">Not enough storage or the model could not be saved. Free some space and try again. Game files and saves are unchanged.</string>
+    <string name="dialogue_download_network">The connection to the model server was interrupted. Tap Download again to continue. Game files and saves are unchanged.</string>
+    <string name="dialogue_download_server">The model server did not return a usable file. Try again later. Game files and saves are unchanged.</string>
+    <string name="dialogue_download_integrity">The model file did not pass verification. It was not installed. Try the download again.</string>
 </resources>
