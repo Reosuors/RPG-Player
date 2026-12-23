@@ -24,33 +24,37 @@ final class GameCompat {
         + " ? process.versions['node-webkit'] : undefined)";
     private static final String SRD_SUPER_TOOLS = "js/plugins/srd_supertoolsengine.js";
     private static final String DREAMX_OPTIONS = "js/plugins/dreamx_options.js";
+    private static final String DKTOOLS = "js/plugins/dktools.js";
     private static final int MAX_PATCH_PLUGIN = 2 * 1024 * 1024;
 
     private GameCompat(){}
 
     /** Returns null when a normal asset response (and its real HTTP status) is needed. */
-    static byte[] plugin(GameSource source, String path, java.util.function.Supplier<String> dreamXShim) {
-        if (source == null || !"MV".equals(source.engine) || !patchesPlugin(path)) return null;
+    static byte[] plugin(GameSource source, String path, java.util.function.Function<String,String> shimAsset) {
+        if (source == null || !patchesPlugin(source.engine,path)) return null;
+        if (path.equalsIgnoreCase(DKTOOLS) && source.entry("js/plugins/DKTools_Localization.js")==null) return null;
         GameSource.Entry entry=source.entry(path);
         if(entry==null || entry.size()>MAX_PATCH_PLUGIN)return null;
         try{
             String code=new String(source.read(path,MAX_PATCH_PLUGIN),StandardCharsets.UTF_8);
-            String fixed=rewritePlugin(path,code,dreamXShim);
+            String fixed=rewritePlugin(path,code,shimAsset);
             return fixed.equals(code)?null:fixed.getBytes(StandardCharsets.UTF_8);
         }catch(IOException e){return null;}
     }
 
-    static boolean patchesPlugin(String path) {
+    static boolean patchesPlugin(String engine,String path) {
         String key=path.toLowerCase(Locale.ROOT);
-        return key.equals(SRD_SUPER_TOOLS)||key.equals(DREAMX_OPTIONS);
+        return "MV".equals(engine) && (key.equals(SRD_SUPER_TOOLS)||key.equals(DREAMX_OPTIONS))
+            || "MZ".equals(engine) && key.equals(DKTOOLS);
     }
 
-    static String rewritePlugin(String path,String code,java.util.function.Supplier<String> dreamXShim){
+    static String rewritePlugin(String path,String code,java.util.function.Function<String,String> shimAsset){
         switch(path.toLowerCase(Locale.ROOT)){
             case SRD_SUPER_TOOLS:
                 return SRD_NW_VERSION.matcher(code).replaceAll(java.util.regex.Matcher.quoteReplacement(SRD_GUARDED_VERSION));
+            case DKTOOLS:
             case DREAMX_OPTIONS:
-                String shim=dreamXShim.get();
+                String shim=shimAsset.apply(path.equalsIgnoreCase(DKTOOLS)?"dktools-language-compat.js":"dreamx-options-compat.js");
                 return shim==null||shim.isEmpty()?code:code+"\n"+shim+"\n";
             default:return code;
         }

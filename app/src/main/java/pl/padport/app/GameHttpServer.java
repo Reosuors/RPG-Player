@@ -257,8 +257,8 @@ final class GameHttpServer implements Closeable {
     private boolean file(Request r, OutputStream out, String path) throws IOException {
         GameSource.Entry entry = source.entry(path);
         if (entry == null) { error(out, r, 404, "Not found"); return true; }
-        byte[] compatible=GameCompat.plugin(source,path,()->{
-            try {return new String(asset("dreamx-options-compat.js"),StandardCharsets.UTF_8);}
+        byte[] compatible=GameCompat.plugin(source,path,assetName->{
+            try {return new String(asset(assetName),StandardCharsets.UTF_8);}
             catch(IOException e){return null;}
         });
         if(compatible!=null){bytes(out,r,"application/javascript; charset=utf-8",compatible);return true;}

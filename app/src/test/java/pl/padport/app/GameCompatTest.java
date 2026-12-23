@@ -30,16 +30,23 @@ public class GameCompatTest {
     }
     @Test public void srdVersionProbeIsGuardedOnlyInKnownPlugin(){
         String code="if(process.versions['node-webkit'] >= \"0.13.0\"){}\nconst nw=process . versions[\"node-webkit\"] >= \"0.13.0\";\nvar name=process.mainModule.filename;";
-        String rewritten=GameCompat.rewritePlugin("js/plugins/SRD_SuperToolsEngine.js",code,()->null);
+        String rewritten=GameCompat.rewritePlugin("js/plugins/SRD_SuperToolsEngine.js",code,name->null);
         assertEquals(2,rewritten.split("typeof process",-1).length-1);
         assertTrue(rewritten.contains("process.mainModule.filename"));
-        assertEquals(code,GameCompat.rewritePlugin("js/plugins/other.js",code,()->"ignored"));
-        assertEquals(code,GameCompat.rewritePlugin("outside/js/plugins/SRD_SuperToolsEngine.js",code,()->null));
+        assertEquals(code,GameCompat.rewritePlugin("js/plugins/other.js",code,name->"ignored"));
+        assertEquals(code,GameCompat.rewritePlugin("outside/js/plugins/SRD_SuperToolsEngine.js",code,name->null));
     }
     @Test public void onlyDreamXReceivesItsPostlude(){
-        assertEquals("code\nshim\n",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",()->"shim"));
-        assertEquals("code",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",()->null));
-        assertEquals("code",GameCompat.rewritePlugin("data/CustomOptions.json","code",()->"shim"));
+        assertEquals("code\nshim\n",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",name->"shim"));
+        assertEquals("code",GameCompat.rewritePlugin("js/plugins/DreamX_Options.js","code",name->null));
+        assertEquals("code",GameCompat.rewritePlugin("data/CustomOptions.json","code",name->"shim"));
+    }
+
+    @Test public void dkToolsLanguagePatchIsMZOnlyAndUsesItsOwnShim(){
+        assertTrue(GameCompat.patchesPlugin("MZ","js/plugins/DKTools.js"));
+        assertFalse(GameCompat.patchesPlugin("MV","js/plugins/DKTools.js"));
+        assertFalse(GameCompat.patchesPlugin("MZ","js/plugins/DKTools_Localization.js"));
+        assertEquals("code\ndktools-language-compat.js\n",GameCompat.rewritePlugin("js/plugins/DKTools.js","code",name->name));
     }
 
     /** ELDERFIELD_GAME=<folder>: PadPort's page must equal the FOSSILindex.html that FOSSIL writes under NW.js. */
