@@ -264,6 +264,8 @@ final class GameHttpServer implements Closeable {
                         .put("language", AppLanguage.code(context)).put("renderer", "gecko")
                         .put("dualScreenProfile",DualScreenProfile.identify(source.title,source.engine));
                     GameCompat.config(config,source);
+                if(DialogueSettings.supports(source)&&DialogueSettings.enabled(context,source.id))
+                    config.put("preparedDisplay",new JSONObject(DialogueWarmup.display(source.id)));
                     String js = "window.__PADPORT_CONFIG__=" + config + ";\n" + new String(asset("gecko-host.js"), StandardCharsets.UTF_8) + "\n"
                         + new String(asset("ui-strings.js"), StandardCharsets.UTF_8) + "\n" + new String(asset("bridge.js"), StandardCharsets.UTF_8)
                         + "\n" + new String(asset("auto-controls.js"),StandardCharsets.UTF_8)
@@ -274,7 +276,7 @@ final class GameHttpServer implements Closeable {
                         + "\n" + new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8);
-                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8);
+                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8);
                     bytes(out, r, "application/javascript; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                     return true;
                 }

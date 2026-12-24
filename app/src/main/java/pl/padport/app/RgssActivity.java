@@ -339,7 +339,7 @@ public class RgssActivity extends SDLActivity {
         settings.addView(Ui.button(this,R.string.cheats_title,()->{
             menu.dismiss();
             if(classicEngine())new AlertDialog.Builder(this).setTitle(R.string.cheats_title).setMessage(R.string.cheats_classic_unavailable).setPositiveButton(R.string.ok,null).show();
-            else {if(cheats==null)cheats=new CheatCatalog(this,title,this::nativeCheat);cheats.open();}
+            else {if(cheats==null)cheats=new CheatCatalog(this,title,this::nativeCheat,false);cheats.open();}
         }));
         settings.addView(DualScreenOptions.controls(this,Library.get(this,gameId),()->{}));
         menu = Ui.menuDialog(this,title,items,settings, (d, n) -> {

@@ -18,10 +18,13 @@ import java.util.function.BooleanSupplier;
 final class DialogueWarmup {
     private static final int MAX_SOURCE=12*1024*1024, MAX_CACHE=4*1024*1024;
     private static final long LIMIT=180000;
-    private record Cached(String game,Map<String,String> words){}
+    private record Cached(String game,Map<String,String> words,Map<String,String> display){}
     private static volatile Cached last;
     static Map<String,String> current(String game){
         Cached c=last;return c!=null&&c.game.equals(game)?c.words:Collections.emptyMap();
+    }
+    static Map<String,String> display(String game){
+        Cached c=last;return c!=null&&c.game.equals(game)?c.display:Collections.emptyMap();
     }
     static boolean shouldRun(Activity a,JSONObject game){
         String engine=game.optString("engine"),id=game.optString("id");
@@ -81,15 +84,16 @@ final class DialogueWarmup {
         BooleanSupplier stop=()->skip.get()||a.isDestroyed()||a.isFinishing()||SystemClock.elapsedRealtime()>=deadline;
         LocalDialogue.CPU.execute(()->{
             Map<String,String> stored=load(file);
-            if(!stored.isEmpty())last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)));
+            Map<String,String> shown=new LinkedHashMap<>();
+            if(!stored.isEmpty())last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)),Collections.emptyMap());
             int total=0,done=0,prepared=0;
             try {
                 if(stop.getAsBoolean())return;
                 GameSource source=GameSource.restore(a,game);
-                Set<String> phrases=new LinkedHashSet<>();
+                Set<String> phrases=new LinkedHashSet<>(), display=new LinkedHashSet<>(), choices=new LinkedHashSet<>();
                 boolean mv="MV".equals(source.engine);
                 String first="";
-                try {Object sys=json(source,"data/System.json");if(sys instanceof JSONObject){int map=((JSONObject)sys).optInt("startMapId");if(map>0&&map<10000)first=String.format(Locale.ROOT,"data/Map%03d.json",map);}}
+                try {Object sys=json(source,"data/System.json");DialogueBatch.display("data/System.json",sys,display);if(sys instanceof JSONObject){int map=((JSONObject)sys).optInt("startMapId");if(map>0&&map<10000)first=String.format(Locale.ROOT,"data/Map%03d.json",map);}}
                 catch(IOException|JSONException ignored){}
                 Set<String> paths=new LinkedHashSet<>();
                 if(!first.isEmpty())paths.add(first);
@@ -103,15 +107,27 @@ final class DialogueWarmup {
                 int count=0;
                 for(String path:paths){
                     if(stop.getAsBoolean()||phrases.size()>=DialogueBatch.MAX_PHRASES||count++>=1200)break;
-                    try{DialogueBatch.collect(path,json(source,path),mv,phrases,stop);}
+                    try{DialogueBatch.collect(path,json(source,path),mv,phrases,choices,stop);}
                     catch(IOException|JSONException ignored){}
                 }
-                total=phrases.size();
+                for(String data:new String[]{"Items","Skills","Weapons","Armors","States"}){
+                    if(stop.getAsBoolean())break;
+                    String path="data/"+data+".json";
+                    try{DialogueBatch.display(path,json(source,path),display);}catch(IOException|JSONException ignored){}
+                }
+                Set<String> ordered=new LinkedHashSet<>();
+                // Interleave early dialogue and stock labels so neither consumes the entire time budget.
+                Iterator<String> text=phrases.iterator(), labels=display.iterator();
+                while(ordered.size()<DialogueBatch.MAX_PHRASES&&(text.hasNext()||labels.hasNext())){
+                    if(labels.hasNext())ordered.add(labels.next());
+                    for(int i=0;i<3&&text.hasNext()&&ordered.size()<DialogueBatch.MAX_PHRASES;i++)ordered.add(text.next());
+                }
+                total=ordered.size();
                 DialogueModelPack model=new DialogueModelPack(a);
                 MarianInference setup=null;
                 try{
                     long lastUpdate=0,lastSnapshot=0;
-                    for(String phrase:phrases){
+                    for(String phrase:ordered){
                         if(stop.getAsBoolean())break;
                         String key=DialogueBatch.key(phrase);
                         if(!stored.containsKey(key)){
@@ -123,11 +139,14 @@ final class DialogueWarmup {
                                 stored.put(key,value);
                             }
                         }
-                        if(stored.containsKey(key))prepared++;
+                        if(stored.containsKey(key)){
+                            prepared++;
+                            if(display.contains(phrase)||choices.contains(phrase))shown.put(phrase,stored.get(key));
+                        }
                         done++;
                         long now=SystemClock.elapsedRealtime();
                         if(now-lastSnapshot>=1000){
-                            lastSnapshot=now;last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)));
+                            lastSnapshot=now;last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)),Collections.unmodifiableMap(new LinkedHashMap<>(shown)));
                         }
                         if(now-lastUpdate>=200||done==total){
                             lastUpdate=now;int index=done,maximum=total;
@@ -141,7 +160,7 @@ final class DialogueWarmup {
                 // Loading the game still works with its original dialogue and completed cached lines.
             }finally{
                 Map<String,String> ready=Collections.unmodifiableMap(stored);
-                last=new Cached(id,ready);
+                last=new Cached(id,ready,Collections.unmodifiableMap(shown));
                 try{if(!stored.isEmpty())save(file,stored);}catch(Exception ignored){}
                 int matched=prepared,eligible=total;
                 a.runOnUiThread(()->{
