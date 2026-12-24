@@ -39,7 +39,8 @@ final class GameCompat {
     static byte[] plugin(GameSource source, String path, java.util.function.Function<String,String> shimAsset) {
         if (source == null) return null;
         boolean saveBoot = source.autoFolderSaves != null && source.autoFolderSaves.slots().length() > 0
-            && path.equalsIgnoreCase("js/rmmz_scenes.js");
+            && ("MZ".equals(source.engine)&&path.equalsIgnoreCase("js/rmmz_scenes.js")
+                ||"MV".equals(source.engine)&&path.equalsIgnoreCase("js/rpg_scenes.js"));
         if (!saveBoot && !patchesPlugin(source.engine,path)) return null;
         if (path.equalsIgnoreCase(DKTOOLS) && source.entry("js/plugins/DKTools_Localization.js")==null) return null;
         GameSource.Entry entry=source.entry(path);

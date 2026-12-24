@@ -1,16 +1,63 @@
-/* Copy previously validated native MZ slots into unused slots on this game origin. */
+/* Copy previously validated native slots into unused slots on this game origin. */
 ;(() => {
     'use strict';
-    if (window.__PADPORT_CONFIG__?.engine !== 'MZ') return;
+    const engine=window.__PADPORT_CONFIG__?.engine;
+    if(engine!=='MZ'&&engine!=='MV')return;
     let importing = false;
+    function mergeMv(batch) {
+        if(DataManager._globalId!=='RPGMV'||!window.LZString||typeof StorageManager.webStorageKey!=='function'){
+            throw new Error('The MV storage format is not supported.');
+        }
+        const indexKey=StorageManager.webStorageKey(0);
+        if(typeof indexKey!=='string'||!indexKey.length)throw new Error('The MV save index has no storage key.');
+        const before=localStorage.getItem(indexKey);
+        if(before===null&&localStorage.getItem(indexKey+'bak')!==null)throw new Error('An MV backup index is present.');
+        const data=StorageManager.load(0);
+        const current=data?JSON.parse(data):before===null?[]:null;
+        if(!Array.isArray(current))throw new Error('The current MV save index could not be read safely.');
+        const next=current.slice(), added=new Map();
+        let skipped=0;
+        try{
+            for(const slot of batch.slots){
+                const id=slot?.id;
+                if(!Number.isInteger(id)||id<1||id>DataManager.maxSavefiles()||slot.metadata?.title!==batch.title||
+                    slot.metadata?.globalId!==DataManager._globalId||typeof slot.mv!=='string'||slot.mv.length>512*1024||
+                    !/^[A-Za-z0-9+/]+={0,3}$/.test(slot.mv)) {skipped++;continue;}
+                const key=StorageManager.webStorageKey(id);
+                if(typeof key!=='string'||!key.length||key===indexKey||next[id]!=null||
+                    localStorage.getItem(key)!==null||localStorage.getItem(key+'bak')!==null||StorageManager.exists(id)||StorageManager.backupExists?.(id)){
+                    skipped++;continue;
+                }
+                const native=LZString.decompressFromBase64(slot.mv);
+                if(!native||native.length>4*1024*1024){skipped++;continue;}
+                // Data was structurally validated natively. Check that this particular game's MV codec
+                // reads the same bytes before committing any index entry for the new slot.
+                localStorage.setItem(key,slot.mv);
+                added.set(key,slot.mv);
+                if(StorageManager.load(id)!==native)throw new Error('The MV game did not read the copied slot.');
+                next[id]=slot.metadata;
+            }
+            if(added.size){
+                if(localStorage.getItem(indexKey)!==before)throw new Error('The MV save index changed during import.');
+                localStorage.setItem(indexKey,LZString.compressToBase64(JSON.stringify(next)));
+            }
+            return {added:added.size,skipped};
+        }catch(error){
+            for(const [key,raw] of added){try{if(localStorage.getItem(key)===raw)localStorage.removeItem(key);}catch(_){}
+            }
+            throw error;
+        }
+    }
     async function merge(batch) {
         if (importing || !window.DataManager || !window.StorageManager || !window.$dataSystem ||
-            StorageManager.isLocalMode() || $dataSystem.gameTitle !== batch.title || !Array.isArray(batch.slots)) {
+            StorageManager.isLocalMode() || !batch || (batch.engine && batch.engine !== engine) ||
+            $dataSystem.gameTitle !== batch.title || !Array.isArray(batch.slots)) {
             throw new Error('The game or its save storage is not ready.');
         }
         importing = true;
         const added = [];
         try {
+            if(engine==='MV')return mergeMv(batch);
             // Read live persisted metadata so a newer in-game save cannot be lost to a stale list.
             const prior = await StorageManager.loadZip('global');
             const current = prior ? JSON.parse(await StorageManager.zipToJson(prior)) : [];
@@ -41,7 +88,7 @@
     function installAuto() {
         const batch = window.__PADPORT_CONFIG__.folderSaves;
         const boot = window.Scene_Boot?.prototype;
-        if (!batch?.slots?.length || !boot || typeof boot.isReady !== 'function') return;
+        if (!batch?.slots?.length || !boot || typeof boot.isReady !== 'function' || boot.isReady.__padportFolderSaves) return;
         const ready = boot.isReady;
         let started = false, finished = false;
         boot.isReady = function(...args) {
@@ -55,6 +102,7 @@
             }
             return finished;
         };
+        boot.isReady.__padportFolderSaves=true;
     }
     window.PadPortFolderSaves = Object.freeze({merge, installAuto});
 })();
