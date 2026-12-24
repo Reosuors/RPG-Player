@@ -49,6 +49,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private GameSource source;
     private DialogueSession dialogue;
     private CheatCatalog cheats;
+    private StageHint stageHint;
+    private boolean inputSuspended=true;
     private DualScreenSession dualScreen;
     private GeckoView view;
     private GeckoSession session;
@@ -99,6 +101,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     private void start(GameSource game, GameHttpServer http) {
+        if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source = game;
@@ -123,6 +126,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
             }
         });
         server.autoControls = response -> runOnUiThread(() -> { if (!isDestroyed()) controllers.automatic(response); });
+        server.hintReply=body->runOnUiThread(()->{if(server==http&&stageHint!=null&&!isDestroyed())stageHint.reply(body);});
         server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
         server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
         server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
@@ -131,7 +135,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
             try{org.json.JSONArray value=new org.json.JSONArray(payload);dialogue.request(value.getInt(0),value.getString(1));}
             catch(org.json.JSONException ignored){}
         });
-        server.folderSaveResult = response -> runOnUiThread(() -> FolderSaveDialog.result(this, response));
+        server.folderSaveResult = response -> runOnUiThread(() -> folderSaveFinished(response));
         server.saveError = message -> { exporting = false; runOnUiThread(() -> { if (!isDestroyed()) error(message); }); };
         controllers.onChange = () -> { server.publish(controllers.snapshot()); updateKeyboard(); };
         server.publish(controllers.snapshot());
@@ -187,6 +191,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         view.setSession(session);
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         if(DialogueSettings.supports(game)){
+            stageHint=new StageHint(this,game.title);
             dialogue=new DialogueSession(this,game.id,
                 state->server.command("dialogue-state:"+state),
                 (id,value)->server.command("dialogue-result:["+id+","+LocalDialogue.quote(value)+"]"));
@@ -260,6 +265,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     /** The Gecko content process crashed or was killed. Keep the app, offer a restart. */
     private void gone(boolean crashed) {
+        if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null)dualScreen.pause();
         log("Gecko content process " + (crashed ? "crashed" : "was killed by the system"));
         pageReady = false;
@@ -281,6 +287,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        recoverInput(true);
         if (controllers != null && controllers.key(event)) return true;
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) { if (menu != null) menu.dismiss(); else openMenu(); }
@@ -290,10 +297,12 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        recoverInput(true);
         return controllers != null && controllers.motion(event) || super.dispatchGenericMotionEvent(event);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if(event.getActionMasked()==MotionEvent.ACTION_DOWN)recoverInput(true);
         // Deliver DOWN before revealing the button: a tap on its hidden area still
         // belongs to the game, rather than accidentally opening the menu.
         boolean handled = super.dispatchTouchEvent(event);
@@ -303,6 +312,12 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         return handled;
     }
 
+    private void recoverInput(boolean deliveredToGame){
+        if(inputSuspended&&foreground&&!isFinishing()&&menu==null&&(deliveredToGame||hasWindowFocus())){
+            resumeGame();
+            if(deliveredToGame){inputSuspended=false;refreshVirtualController(true);}
+        }
+    }
     private void showMenuButton() {
         menuHandler.removeCallbacks(hideMenuButton);
         if (menuButton == null || !foreground || menu != null || isFinishing()) return;
@@ -319,14 +334,16 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     @Override protected void onPause() {
         foreground = false;
+        if(stageHint!=null)stageHint.invalidate();
         pauseGame();
         super.onPause();
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (focus && foreground && menu == null) resumeGame();
-        else if (!focus) {
+        if (focus) recoverInput(false);
+        else {
+            inputSuspended=true;
             if (virtualControls != null) virtualControls.suspend();
             if (controllers != null) controllers.clear(true);
             updateKeyboard();
@@ -335,22 +352,24 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void updateKeyboard() {
         if (keyboard == null) return;
-        if (session != null && pageReady && foreground && menu == null && hasWindowFocus() && controllers.keyboardMode())
+        if (session != null && pageReady && foreground && menu == null && !inputSuspended && controllers.keyboardMode())
             keyboard.update(controllers.keyboardKeys());
         else keyboard.clear();
     }
 
-    private void refreshVirtualController() {
+    private void refreshVirtualController(){refreshVirtualController(false);}
+    private void refreshVirtualController(boolean deliveredToGame){
         if (virtualControls != null) {
             virtualControls.setGameId(source != null ? source.id : null);
             virtualControls.reloadLayout();
-            boolean focus=foreground&&menu==null&&hasWindowFocus();
+            boolean focus=foreground&&menu==null&&(deliveredToGame||hasWindowFocus());
             boolean show=quickTouch!=null&&quickTouch.show(true,VirtualControllerSettings.enabled(this),focus);
             virtualControls.configure(show,focus);
         }
     }
 
     private void pauseGame() {
+        inputSuspended=true;
         if(dualScreen!=null)dualScreen.pause();
         if(server!=null)server.command("dual-disable");
         menuHandler.removeCallbacks(hideMenuButton);
@@ -359,10 +378,12 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (controllers != null) controllers.clear(true);
         if (keyboard != null) keyboard.clear();
         if (server != null) server.command("pause");
-        if (session != null) session.setActive(false);
+        if (session != null&&!foreground) session.setActive(false);
     }
 
     private void resumeGame() {
+        if(!foreground||menu!=null||isFinishing()||session==null)return;
+        inputSuspended=!hasWindowFocus();
         if(dualScreen!=null&&session!=null)dualScreen.resume();
         if (controllers != null) controllers.clear(false);
         if (session != null) session.setActive(true);
@@ -376,6 +397,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void openMenu() {
         if (menu != null || source == null || session == null) return;
+        StageHint hint=stageHint;
+        if(hint!=null&&server!=null)server.command("hint:"+hint.begin());
         pauseGame();
         String[] items = {getString(R.string.back_to_game), getString(R.string.controller_mapping), getString(R.string.customize_touch_controls), getString(R.string.export_saves),
             getString(R.string.import_saves), getString(R.string.diagnostics_copy_log), getString(R.string.back_to_library)};
@@ -383,21 +406,19 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         settings.addView(VirtualControllerSettings.checkbox(this, enabled -> refreshVirtualController()));
         settings.addView(DisplayRate.checkbox(this));
         if(dialogue!=null)settings.addView(Ui.button(this,getString(R.string.dialogue_title),()->{menu.dismiss();dialogue.open();}));
+        if(hint!=null)settings.addView(Ui.button(this,R.string.hint_title,()->{menu.dismiss();hint.show();}));
         if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();cheats.open();}));
         settings.addView(DualScreenOptions.controls(this, Library.get(this, source.id), () -> {}));
         menu = Ui.menuDialog(this, source.title + " · GeckoView", items, settings, (d, n) -> {
             if (n == 1) startActivity(new Intent(this, ControllerActivity.class).putExtra("game",source.id));
             else if (n == 2) startActivity(new Intent(this, PadLayoutEditorActivity.class).putExtra("game", source.id));
             else if (n == 3) { exporting = true; if (server != null) server.command("exportSaves"); }
-            else if (n == 4) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
-                startActivityForResult(i, IMPORT);
-            }
+            else if (n == 4) SaveSourcePicker.show(this,IMPORT,FolderSaves.extension(source));
             else if (n == 5) showLog();
             else if (n == 6) finish();
 
         });
-        menu.setOnDismissListener(d -> { menu = null; if (foreground && !isFinishing()) resumeGame(); });
+        menu.setOnDismissListener(d -> { menu = null; menuHandler.post(()->recoverInput(false)); });
         menu.show();
     }
 
@@ -415,8 +436,34 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         });
     }
 
+    private void folderSaveFinished(String result){
+        if(source!=null&&source.manualFolderSaves){source.manualFolderSaves=false;source.autoFolderSaves=null;}
+        FolderSaveDialog.result(this,result);
+    }
+    private void importSlots(Intent selected,boolean folder){
+        GameSource game=source;
+        worker.execute(()->{
+            try{
+                FolderSaves.Candidate batch=FolderSaves.manual(game,SaveSourcePicker.entries(getContentResolver(),selected,folder));
+                log(batch.logLine());
+                runOnUiThread(()->{
+                    if(isDestroyed()||source!=game)return;
+                    SaveSourcePicker.confirm(this,batch.slots().length(),batch.rejected(),()->{
+                        if(source==game&&session!=null&&!isDestroyed()){
+                            game.autoFolderSaves=batch;game.manualFolderSaves=true;
+                            pageReady=false;session.reload();
+                        }
+                    });
+                });
+            }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.file_access_error));});}
+        });
+    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==SaveSourcePicker.FILES||request==SaveSourcePicker.FOLDER){
+            if(result==RESULT_OK&&data!=null&&source!=null)importSlots(data,request==SaveSourcePicker.FOLDER);
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) { if (request == EXPORT) exportPayload = null; return; }
         Uri uri = data.getData();
         if (request == EXPORT && exportPayload != null) {
@@ -481,6 +528,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     @Override protected void onDestroy() {
+        if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         menuHandler.removeCallbacks(hideMenuButton);
         pageReady = false;

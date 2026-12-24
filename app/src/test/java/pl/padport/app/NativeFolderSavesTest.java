@@ -58,4 +58,17 @@ public class NativeFolderSavesTest {
             assertEquals(2,dir.toFile().list().length);
         }finally{for(File f:dir.toFile().listFiles())f.delete();Files.delete(dir);}
     }
+    @Test public void manualCommitDoesNotOverwriteSlotsOrBackupFiles() throws Exception {
+        var dest=Files.createTempDirectory("native-picked-slots");
+        try{
+            Files.write(dest.resolve("Save01.lsd.bak"),new byte[]{1});
+            Files.write(dest.resolve("Save02.lsd"),new byte[]{2});
+            var batch=new NativeFolderSaves.Manual(Map.of(1,new byte[]{7},2,new byte[]{8},3,new byte[]{9}),3);
+            var result=NativeFolderSaves.commit(CLASSIC,batch,dest.toFile(),dest.toFile());
+            assertEquals(1,result.added());assertEquals(2,result.skipped());
+            assertFalse(Files.exists(dest.resolve("Save01.lsd")));
+            assertArrayEquals(new byte[]{2},Files.readAllBytes(dest.resolve("Save02.lsd")));
+            assertArrayEquals(new byte[]{9},Files.readAllBytes(dest.resolve("Save03.lsd")));
+        }finally{for(File f:dest.toFile().listFiles())f.delete();Files.delete(dest);}
+    }
 }

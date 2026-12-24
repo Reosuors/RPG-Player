@@ -38,7 +38,8 @@ final class GameCompat {
     /** Returns null when a normal asset response (and its real HTTP status) is needed. */
     static byte[] plugin(GameSource source, String path, java.util.function.Function<String,String> shimAsset) {
         if (source == null) return null;
-        boolean saveBoot = source.autoFolderSaves != null && source.autoFolderSaves.slots().length() > 0
+        FolderSaves.Candidate batch=source.autoFolderSaves;
+        boolean saveBoot = batch != null && batch.slots().length() > 0
             && ("MZ".equals(source.engine)&&path.equalsIgnoreCase("js/rmmz_scenes.js")
                 ||"MV".equals(source.engine)&&path.equalsIgnoreCase("js/rpg_scenes.js"));
         if (!saveBoot && !patchesPlugin(source.engine,path)) return null;
@@ -84,8 +85,8 @@ final class GameCompat {
     static JSONObject config(JSONObject config,GameSource source) throws Exception {
         String profile=source==null?"":profile(source.title,source.engine);
         config.put("compat",profile);
-        if (source != null && source.autoFolderSaves != null && source.autoFolderSaves.slots().length() > 0)
-            config.put("folderSaves", source.autoFolderSaves.toJson());
+        FolderSaves.Candidate batch=source==null?null:source.autoFolderSaves;
+        if (batch != null && batch.slots().length() > 0)config.put("folderSaves", batch.toJson());
         if(ELDERFIELD.equals(profile)){
             // Cyclone-Steam and WTE_PluginToggleManager read process.* as soon as require exists.
             config.put("nodeShim",false);

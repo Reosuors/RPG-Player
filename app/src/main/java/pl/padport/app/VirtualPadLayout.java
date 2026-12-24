@@ -20,7 +20,7 @@ final class VirtualPadLayout {
         float dpadScale=dpad!=null?clampScale(dpad.scale):1f;
         float cx=100*unit+(dpad!=null?dpad.ox*unit:0);
         float cy=height-94*unit+(dpad!=null?dpad.oy*unit:0);
-        dpadRadius=66*unit*dpadScale;
+        dpadRadius=(dpad==null?74:66)*unit*dpadScale;
         dpadX=clamp(cx,dpadRadius,width-dpadRadius);
         dpadY=clamp(cy,dpadRadius,height-dpadRadius);
         float right=width-100*unit,bcy=height-94*unit,gap=48*unit,r=26*unit;
@@ -48,7 +48,7 @@ final class VirtualPadLayout {
     private static float clamp(float v,float min,float max){return Math.max(min,Math.min(max,v));}
     private static float clampScale(float s){return clamp(s,.5f,2.5f);}
 
-    boolean inDpad(float x,float y){return Math.abs(x-dpadX)<=dpadRadius&&Math.abs(y-dpadY)<=dpadRadius;}
+    boolean inDpad(float x,float y){return Math.hypot(x-dpadX,y-dpadY)<=dpadRadius*1.05f;}
     boolean contains(float x,float y){return inDpad(x,y)||maskAt(x,y)!=0;}
     /** Element name at a point, for the layout editor: a button label, "DPAD", or null. */
     String nameAt(float x,float y){
@@ -59,9 +59,16 @@ final class VirtualPadLayout {
     int maskAt(float x,float y){
         for(Button button:buttons)if(button.contains(x,y))return 1<<button.index();
         if(!inDpad(x,y))return 0;
-        int mask=0;float dx=x-dpadX,dy=y-dpadY,dead=18*unit*(dpadRadius/(66*unit));
-        if(dx < -dead)mask|=1<<14;else if(dx>dead)mask|=1<<15;
-        if(dy < -dead)mask|=1<<12;else if(dy>dead)mask|=1<<13;
+        return movementAt(x,y);
+    }
+    boolean inDragRange(float x,float y){return Math.hypot(x-dpadX,y-dpadY)<=dpadRadius*1.72f;}
+    /** Wider cardinal lanes than diagonals, with a neutral center. */
+    int movementAt(float x,float y){
+        float dx=x-dpadX,dy=y-dpadY,ax=Math.abs(dx),ay=Math.abs(dy);
+        if(Math.hypot(dx,dy)<dpadRadius*.18f)return 0;
+        int mask=0;
+        if(ax>ay*.54f)mask|=dx<0?1<<14:1<<15;
+        if(ay>ax*.54f)mask|=dy<0?1<<12:1<<13;
         return mask;
     }
 }

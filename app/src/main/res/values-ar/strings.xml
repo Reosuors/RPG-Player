@@ -276,4 +276,21 @@
     <string name="launcher_engines">محركات RPG Maker</string>
     <string name="launcher_licenses">تراخيص المصادر المفتوحة</string>
     <string name="launcher_about_text">مجلدات الألعاب بتضل بمكانها. إعدادات وحفظ كل لعبة بينحفظوا بشكل منفصل.</string>
+    <string name="hint_title">تلميح</string>
+    <string name="hint_instruction">التعليمات المعروضة: %1$s</string>
+    <string name="hint_authored">تلميح من حدث نشط في اللعبة: %1$s</string>
+    <string name="hint_sign">تقول لافتة قريبة: %1$s</string>
+    <string name="hint_exit">في مخرج قريب من الخريطة. جرّبه إذا كنت تبحث عن طريق للخروج.</string>
+    <string name="hint_no_clue">ما في تلميح موثوق على هالشاشة. جرّب قراءة لافتة أو الحكي مع شخصية قريبة، وبعدين افتح التلميح مرة ثانية.</string>
+    <string name="hint_in_area">المنطقة: %1$s\n\n%2$s</string>
+    <string name="hint_web">البحث عن دليل للعبة</string>
+    <string name="hint_web_preview">رح يفتح المتصفح ويبحث عن اسم اللعبة والمنطقة الموجودين تحت. ما رح يرسل ملفات حفظ أو حوار.\n\n%1$s</string>
+    <string name="hint_web_open">افتح البحث</string>
+    <string name="hint_no_browser">ما لقينا متصفّح.</string>
+    <string name="save_pick_files">اختيار ملفات حفظ %1$s</string>
+    <string name="save_pick_folder">اختيار مجلد الحفظ</string>
+    <string name="save_pick_backup">اختيار نسخة احتياطية من PadPort</string>
+    <string name="save_pick_confirm">تم العثور على %1$d ملف حفظ متوافق ورفض %2$d. يتم النسخ إلى الخانات الفارغة فقط، وملفاتك الأصلية ما بتتغير. اللعبة رح ترجع لشاشة البداية.</string>
+    <string name="save_pick_no_match">ما لقينا ملفات حفظ متوافقة (تم رفض %1$d). اختار مجلد حفظ نفس اللعبة، أو اختار ملفات الخانات وملف الفهرس العام مع بعض إذا كان موجوداً.</string>
+    <string name="save_pick_confirm_native">تم العثور على %1$d ملف حفظ متوافق ورفض %2$d. يتم النسخ إلى الخانات الفارغة فقط دون تغيير ملفاتك الأصلية. استورد من نفس اللعبة فقط، وقد تحتاج لفتح شاشة التحميل من جديد.</string>
 </resources>

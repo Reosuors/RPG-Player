@@ -43,6 +43,7 @@ final class GameHttpServer implements Closeable {
     volatile Runnable dialogueReady=()->{};
     volatile Consumer<String> translate=payload->{};
     volatile Consumer<String> cheatResult=payload->{};
+    volatile Consumer<String> hintReply=payload->{};
     volatile Consumer<String> cheatReply=payload->{};
 
     GameHttpServer(Context context, GameSource source, Consumer<String> log) throws IOException {
@@ -247,6 +248,9 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/dialogue-ready":
                     if("POST".equals(r.method))dialogueReady.run();
                     bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/hint-reply":
+                    if("POST".equals(r.method)&&r.body.length<=4500)hintReply.accept(new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",new byte[0]); return true;
                 case "__padport__/cheat-reply":
                     if("POST".equals(r.method)&&r.body.length<=150000)cheatReply.accept(new String(r.body,StandardCharsets.UTF_8));
                     bytes(out,r,"text/plain",new byte[0]);return true;
@@ -265,7 +269,7 @@ final class GameHttpServer implements Closeable {
                         .put("dualScreenProfile",DualScreenProfile.identify(source.title,source.engine));
                     GameCompat.config(config,source);
                 if(DialogueSettings.supports(source)&&DialogueSettings.enabled(context,source.id))
-                    config.put("preparedDisplay",new JSONObject(DialogueWarmup.display(source.id)));
+                    config.put("preparedDisplay",new JSONObject(DialogueCache.display(context,source.id)));
                     String js = "window.__PADPORT_CONFIG__=" + config + ";\n" + new String(asset("gecko-host.js"), StandardCharsets.UTF_8) + "\n"
                         + new String(asset("ui-strings.js"), StandardCharsets.UTF_8) + "\n" + new String(asset("bridge.js"), StandardCharsets.UTF_8)
                         + "\n" + new String(asset("auto-controls.js"),StandardCharsets.UTF_8)
@@ -276,7 +280,7 @@ final class GameHttpServer implements Closeable {
                         + "\n" + new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8);
-                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8);
+                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("stage-hint.js"),StandardCharsets.UTF_8);
                     bytes(out, r, "application/javascript; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                     return true;
                 }

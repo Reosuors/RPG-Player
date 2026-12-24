@@ -55,6 +55,7 @@ public class RgssActivity extends SDLActivity {
     private QuickTouchToggle quickTouch;
     private AlertDialog menu;
     private boolean prepared, started, guideDown, touching, nativeRunning, restoringBackup;
+    private boolean inputSuspended=true;
     private final Runnable hideMenuButton = () -> { if (menuButton != null && menu == null && !touching) menuButton.setVisibility(View.INVISIBLE); };
 
     protected boolean classicEngine() { return false; }
@@ -154,6 +155,7 @@ public class RgssActivity extends SDLActivity {
                 if (isDestroyed()) return;
                 mLayout.removeView(status);
                 status = null;
+                saveSource=source;
                 prepared = true;
                 if(companion){
                     dualScreen=new DualScreenSession(this,gameId);
@@ -183,6 +185,7 @@ public class RgssActivity extends SDLActivity {
         if (prepared && started && menu == null && !restoringBackup) {
             resumeNativeThread();
             nativeRunning = true;
+            inputSuspended=!hasWindowFocus();
             controllers.clear(false);
             hideSystemBars();
             refreshVirtualController();
@@ -232,6 +235,7 @@ public class RgssActivity extends SDLActivity {
         if(dualScreen!=null)dualScreen.pause();
         started = false;
         nativeRunning = false;
+        inputSuspended=true;
         if (virtualControls != null) virtualControls.suspend();
         releaseKeys();
         if (controllers != null) controllers.clear(true);
@@ -259,6 +263,7 @@ public class RgssActivity extends SDLActivity {
     // ---- input ------------------------------------------------------------------
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        recoverInput(true);
         if (controllers != null && controllers.key(event)) return true;
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             if (event.getAction() == KeyEvent.ACTION_UP) openMenu();
@@ -268,11 +273,13 @@ public class RgssActivity extends SDLActivity {
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        recoverInput(true);
         if (controllers != null && controllers.motion(event)) return true;
         return super.dispatchGenericMotionEvent(event);
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if(event.getActionMasked()==MotionEvent.ACTION_DOWN)recoverInput(true);
         boolean handled = super.dispatchTouchEvent(event);
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) { touching = true; showMenuButton(); }
@@ -280,10 +287,15 @@ public class RgssActivity extends SDLActivity {
         return handled;
     }
 
+    private void recoverInput(boolean deliveredToGame){
+        if(inputSuspended&&started&&nativeRunning&&menu==null&&!restoringBackup&&!isFinishing()&&(deliveredToGame||hasWindowFocus())){
+            inputSuspended=false;controllers.clear(false);refreshVirtualController();
+        }
+    }
     private void refreshVirtualController() {
         if (virtualControls != null) {
             virtualControls.reloadLayout();
-            boolean focus=nativeRunning&&menu==null&&hasWindowFocus();
+            boolean focus=nativeRunning&&menu==null&&!inputSuspended;
             boolean show=quickTouch!=null&&quickTouch.show(prepared,VirtualControllerSettings.enabled(this),focus);
             virtualControls.configure(show,focus);
         }
@@ -293,12 +305,10 @@ public class RgssActivity extends SDLActivity {
         super.onWindowFocusChanged(focus);
         if (focus) hideSystemBars();
         if (!focus) {
+            inputSuspended=true;
             if (virtualControls != null) virtualControls.suspend();
             if (controllers != null) controllers.clear(true);
-        } else if (nativeRunning && menu == null) {
-            controllers.clear(false);
-            refreshVirtualController();
-        }
+        } else recoverInput(false);
     }
 
     private void showMenuButton() {
@@ -328,8 +338,38 @@ public class RgssActivity extends SDLActivity {
 
     // ---- PadPort menu ---------------------------------------------------------
 
+    private void openSavePicker(){
+        GameSource game=saveSource;
+        NativeFolderSaves.Engine e=game==null?null:NativeFolderSaves.engine(game);
+        SaveSourcePicker.show(this,IMPORT,e==null?null:"."+e.ext);
+    }
+    private void importSlots(Intent selected,boolean folder){
+        GameSource game=saveSource;
+        if(game==null)return;
+        NativeFolderSaves.Engine e=NativeFolderSaves.engine(game);
+        if(e==null)return;
+        worker.execute(()->{
+            try{
+                NativeFolderSaves.Manual batch=NativeFolderSaves.manual(game,SaveSourcePicker.entries(getContentResolver(),selected,folder));
+                runOnUiThread(()->SaveSourcePicker.confirmNative(this,batch.slots().size(),batch.rejected(),()->{
+                    if(restoringBackup||isFinishing()||isDestroyed())return;
+                    restoringBackup=true;
+                    if(nativeRunning){pauseNativeThread();nativeRunning=false;}
+                    worker.execute(()->{
+                        try{
+                            NativeFolderSaves.ImportResult merged=NativeFolderSaves.commit(e,batch,runtime.game,runtime.saves);
+                            runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,getString(R.string.folder_saves_result,merged.added(),merged.skipped()),Toast.LENGTH_LONG).show();});
+                        }catch(Exception error){error(error);}
+                        finally{runOnUiThread(()->{restoringBackup=false;if(!isFinishing()&&!isDestroyed())startIfReady();});}
+                    });
+                }));
+            }catch(Exception error){error(error);}
+        });
+    }
+
     private void openMenu() {
         if (menu != null || isFinishing() || !prepared) return;
+        inputSuspended=true;
         if(dualScreen!=null)dualScreen.pause();
         releaseKeys();
         controllers.clear(true);
@@ -353,9 +393,7 @@ public class RgssActivity extends SDLActivity {
                 i.putExtra(Intent.EXTRA_TITLE, "PadPort-" + title.replaceAll("[^\\p{L}\\p{N} ._-]", "_") + "-saves.zip");
                 startActivityForResult(i, EXPORT);
             } else if (n == 2) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-                startActivityForResult(i, IMPORT);
+                openSavePicker();
             } else if (n == 3) showLog();
             else if (n == 4) finish();
             else if (n == 5) startActivity(new Intent(this,PadLayoutEditorActivity.class).putExtra("game",gameId));
@@ -367,6 +405,7 @@ public class RgssActivity extends SDLActivity {
         menu.show();
     }
 
+    private GameSource saveSource;
     private boolean cheatPending;
     private void nativeCheat(String payload){
         if(runtime==null||classicEngine()||payload==null||payload.length()>200||cheatPending)return;
@@ -419,6 +458,10 @@ public class RgssActivity extends SDLActivity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==SaveSourcePicker.FILES||request==SaveSourcePicker.FOLDER){
+            if(result==RESULT_OK&&data!=null&&runtime!=null)importSlots(data,request==SaveSourcePicker.FOLDER);
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null || runtime == null) return;
         Uri uri = data.getData();
         if (request == EXPORT) worker.execute(() -> {

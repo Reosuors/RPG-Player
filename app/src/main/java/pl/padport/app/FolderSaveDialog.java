@@ -12,7 +12,7 @@ final class FolderSaveDialog {
         try {
             JSONObject result=new JSONObject(raw);
             int added=result.optInt("added",-1), skipped=result.optInt("skipped",-1);
-            if(added>0&&added<=100&&skipped>=0&&skipped<=100)
+            if(added>=0&&added<=100&&skipped>=0&&skipped<=100&&(added>0||skipped>0))
                 Toast.makeText(activity,activity.getString(R.string.folder_saves_result,added,skipped),Toast.LENGTH_LONG).show();
             else if(result.optBoolean("failed"))
                 Toast.makeText(activity,R.string.folder_saves_failed,Toast.LENGTH_LONG).show();

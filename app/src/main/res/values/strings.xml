@@ -277,4 +277,21 @@
     <string name="launcher_engines">RPG Maker engines</string>
     <string name="launcher_licenses">Open-source licenses</string>
     <string name="launcher_about_text">Game folders stay in place. Settings and saves are kept for each game.</string>
+    <string name="hint_title">Hint</string>
+    <string name="hint_instruction">On-screen instruction: %1$s</string>
+    <string name="hint_authored">Hint from an active game event: %1$s</string>
+    <string name="hint_sign">A nearby sign says: %1$s</string>
+    <string name="hint_exit">There is a map exit nearby. Try it if you are looking for a way out.</string>
+    <string name="hint_no_clue">No reliable clue on this screen. Try checking a nearby sign or talking to a character, then open Hint again.</string>
+    <string name="hint_in_area">Area: %1$s\n\n%2$s</string>
+    <string name="hint_web">Search walkthroughs</string>
+    <string name="hint_web_preview">This opens your browser and searches for the game and area below. No save or dialogue is sent.\n\n%1$s</string>
+    <string name="hint_web_open">Open search</string>
+    <string name="hint_no_browser">No browser was found.</string>
+    <string name="save_pick_files">Choose %1$s save files</string>
+    <string name="save_pick_folder">Choose save folder</string>
+    <string name="save_pick_backup">Choose a PadPort backup</string>
+    <string name="save_pick_confirm">%1$d compatible save(s) found; %2$d rejected. Only unoccupied slots will be copied. The source files are unchanged. The current game will restart to its title screen.</string>
+    <string name="save_pick_no_match">No compatible saves found (%1$d rejected). Pick the save folder for this game, or select its slot files and global index together if present.</string>
+    <string name="save_pick_confirm_native">%1$d compatible save(s) found; %2$d rejected. Only empty slots will be copied and source files will not change. Import only from this same game. You may need to reopen the load screen.</string>
 </resources>

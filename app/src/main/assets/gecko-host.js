@@ -17,6 +17,7 @@
         if (command === 'pause') pad.pause();
         else if (command === 'resume') pad.resume();
         else if (command === 'exportSaves') pad.exportSaves();
+        else if (command.startsWith('hint:')) window.PadPortStageHint?.send(command.slice(5));
         else if (command.startsWith('cheat-request:')) window.PadPortLocalCheats?.message(command.slice(14));
         else if (command.startsWith('cheat:')) window.PadPortLocalCheats?.run(command.slice(6));
         else if (command.startsWith('dialogue-state:')) window.PadPortOfflineDialogue?.state(command.slice(15));
@@ -34,6 +35,7 @@
         log: message => post('log', message),
         exportReady: payload => post('export', payload),
         autoControls: message => post('auto-controls',message),
+        hintReply: payload => post('hint-reply', payload),
         cheatReply: payload => post('cheat-reply', payload),
         cheatResult: status => post('cheat-result', status),
         dialogueReady: () => post('dialogue-ready', ''),

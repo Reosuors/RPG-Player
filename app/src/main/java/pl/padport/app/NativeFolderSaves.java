@@ -78,6 +78,34 @@ final class NativeFolderSaves {
         }
         return new ImportResult(candidates.size(),added,candidates.size()-added);
     }
+    record Manual(Map<Integer,byte[]> slots,int found){int rejected(){return found-slots.size();}}
+    static Manual manual(GameSource source,List<SaveSourcePicker.Entry> entries){
+        Engine e=engine(source);if(e==null)return new Manual(Map.of(),0);
+        var candidates=new TreeMap<Integer,SaveSourcePicker.Entry>();var ambiguous=new HashSet<Integer>();
+        for(var entry:entries){
+            int id=slot(e,entry.name());if(id<=0||id>e.limit)continue;
+            if(candidates.putIfAbsent(id,entry)!=null)ambiguous.add(id);
+        }
+        var checked=new LinkedHashMap<Integer,byte[]>();int remaining=MAX_BATCH;
+        for(var pair:candidates.entrySet()){
+            if(remaining<=0||ambiguous.contains(pair.getKey()))continue;
+            try{
+                byte[] raw=SaveSourcePicker.read(source.context.getContentResolver(),pair.getValue(),Math.min(MAX_FILE,remaining));
+                remaining-=raw.length;
+                if(valid(e,raw,map->source.entry(String.format(Locale.ROOT,"Map%04d.lmu",map))!=null))checked.put(pair.getKey(),raw);
+            }catch(IOException ignored){ }
+        }
+        return new Manual(Collections.unmodifiableMap(checked),candidates.size());
+    }
+    static ImportResult commit(Engine e,Manual batch,File game,File saves)throws IOException{
+        File dest=e==Engine.CLASSIC?saves:game;File[] protectedRoots=e==Engine.CLASSIC?new File[]{saves}:new File[]{game,saves};
+        int added=0;
+        for(var pair:batch.slots().entrySet()){
+            int id=pair.getKey();
+            if(!occupied(e,id,protectedRoots)&&install(dest,e.filename(id),pair.getValue()))added++;
+        }
+        return new ImportResult(batch.found(),added,batch.found()-added);
+    }
     static boolean occupied(Engine e,int id,File... roots){
         for(File root:roots){
             File[] children=root.listFiles();if(children==null)return true;

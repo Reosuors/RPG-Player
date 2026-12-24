@@ -9,50 +9,17 @@ import android.widget.*;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /** Prepares supported on-disk game dialogue before starting either renderer. No network. */
 final class DialogueWarmup {
-    private static final int MAX_SOURCE=12*1024*1024, MAX_CACHE=4*1024*1024;
+    private static final int MAX_SOURCE=12*1024*1024;
     private static final long LIMIT=180000;
-    private record Cached(String game,Map<String,String> words,Map<String,String> display){}
-    private static volatile Cached last;
-    static Map<String,String> current(String game){
-        Cached c=last;return c!=null&&c.game.equals(game)?c.words:Collections.emptyMap();
-    }
-    static Map<String,String> display(String game){
-        Cached c=last;return c!=null&&c.game.equals(game)?c.display:Collections.emptyMap();
-    }
     static boolean shouldRun(Activity a,JSONObject game){
         String engine=game.optString("engine"),id=game.optString("id");
         return (engine.equals("MV")||engine.equals("MZ"))&&id.matches("[0-9a-f]{24}")&&DialogueSettings.enabled(a,id)&&new DialogueModelPack(a).ready();
-    }
-    private static Map<String,String> load(File file){
-        Map<String,String> stored=new LinkedHashMap<>();
-        if(file.isFile()&&file.length()<=MAX_CACHE){
-            try {
-                JSONObject cache=new JSONObject(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8));
-                Iterator<String> keys=cache.keys();
-                while(keys.hasNext()&&stored.size()<DialogueBatch.MAX_PHRASES){
-                    String key=keys.next(),value=cache.optString(key,"");
-                    if(key.matches("[a-f0-9]{64}")&&DialogueBatch.valid(value))stored.put(key,value);
-                }
-            }catch(Exception ignored){}
-        }
-        return stored;
-    }
-    private static void save(File file,Map<String,String> values) throws Exception {
-        File parent=file.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())return;
-        Path temp=Files.createTempFile(parent.toPath(),"dialogue-",".tmp");
-        try {
-            byte[] json=new JSONObject(values).toString().getBytes(StandardCharsets.UTF_8);
-            if(json.length>MAX_CACHE)return;
-            Files.write(temp,json);
-            Files.move(temp,file.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-        } finally {Files.deleteIfExists(temp);}
     }
     private static Object json(GameSource game,String path) throws IOException,JSONException {
         String text=new String(game.read(path,MAX_SOURCE),StandardCharsets.UTF_8);
@@ -60,8 +27,16 @@ final class DialogueWarmup {
         return new JSONTokener(text).nextValue();
     }
     static void start(Activity a,JSONObject game,Runnable launch){
-        String id=game.optString("id");
-        File file=new File(new File(a.getNoBackupFilesDir(),"dialogue-prepared-v1-"+DialogueModelPack.REV),id+".json");
+        DialogueCache.Store cache=DialogueCache.get(a,game.optString("id"));
+        DialogueCache.IO.execute(()->{
+            cache.load();
+            a.runOnUiThread(()->{
+                if(a.isDestroyed()||a.isFinishing())return;
+                if(cache.prepared())launch.run();else prepare(a,game,cache,launch);
+            });
+        });
+    }
+    private static void prepare(Activity a,JSONObject game,DialogueCache.Store cache,Runnable launch){
         AtomicBoolean skip=new AtomicBoolean();
         AtomicBoolean finished=new AtomicBoolean();
         LinearLayout box=Ui.column(a);
@@ -69,13 +44,13 @@ final class DialogueWarmup {
         ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);box.addView(bar);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(R.string.dialogue_prepare_title).setView(Ui.dialogContent(a,box))
             .setNegativeButton(R.string.dialogue_prepare_skip,(d,n)->{
-                skip.set(true);
+                skip.set(true);cache.complete();
                 if(finished.compareAndSet(false,true)&&!a.isFinishing()&&!a.isDestroyed())launch.run();
             }).setCancelable(false).show();
         long deadline=SystemClock.elapsedRealtime()+LIMIT;
         Handler handler=new Handler(Looper.getMainLooper());
         Runnable endWait=()->{
-            skip.set(true);
+            skip.set(true);cache.complete();
             if(finished.compareAndSet(false,true)&&!a.isFinishing()&&!a.isDestroyed()){
                 if(dialog.isShowing())dialog.dismiss();launch.run();
             }
@@ -83,9 +58,6 @@ final class DialogueWarmup {
         handler.postDelayed(endWait,LIMIT);
         BooleanSupplier stop=()->skip.get()||a.isDestroyed()||a.isFinishing()||SystemClock.elapsedRealtime()>=deadline;
         LocalDialogue.CPU.execute(()->{
-            Map<String,String> stored=load(file);
-            Map<String,String> shown=new LinkedHashMap<>();
-            if(!stored.isEmpty())last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)),Collections.emptyMap());
             int total=0,done=0,prepared=0;
             try {
                 if(stop.getAsBoolean())return;
@@ -135,28 +107,22 @@ final class DialogueWarmup {
                 DialogueModelPack model=new DialogueModelPack(a);
                 MarianInference setup=null;
                 try{
-                    long lastUpdate=0,lastSnapshot=0;
+                    long lastUpdate=0;
                     for(String phrase:ordered){
                         if(stop.getAsBoolean())break;
-                        String key=DialogueBatch.key(phrase);
-                        if(!stored.containsKey(key)){
+                        String value=cache.get(phrase);
+                        if(value==null){
                             if(setup==null)setup=new MarianInference(model.file("tokenizer.json"),model.file("onnx/encoder_model_quantized.onnx"),
                                 model.file("onnx/decoder_model_merged_quantized.onnx"),Runtime.getRuntime().availableProcessors());
-                            String value=setup.translate(phrase,stop);
-                            if(DialogueBatch.valid(value)){
-                                if(stored.size()>=DialogueBatch.MAX_PHRASES)stored.remove(stored.keySet().iterator().next());
-                                stored.put(key,value);
-                            }
+                            value=setup.translate(phrase,stop);
+                            if(DialogueBatch.valid(value))cache.put(phrase,value);
                         }
-                        if(stored.containsKey(key)){
+                        if(DialogueBatch.valid(value)){
                             prepared++;
-                            if(display.contains(phrase)||choices.contains(phrase))shown.put(phrase,stored.get(key));
+                            if(display.contains(phrase)||choices.contains(phrase))cache.label(phrase,value);
                         }
                         done++;
                         long now=SystemClock.elapsedRealtime();
-                        if(now-lastSnapshot>=1000){
-                            lastSnapshot=now;last=new Cached(id,Collections.unmodifiableMap(new LinkedHashMap<>(stored)),Collections.unmodifiableMap(new LinkedHashMap<>(shown)));
-                        }
                         if(now-lastUpdate>=200||done==total){
                             lastUpdate=now;int index=done,maximum=total;
                             a.runOnUiThread(()->{if(!finished.get()&&dialog.isShowing()){
@@ -168,9 +134,7 @@ final class DialogueWarmup {
             }catch(Exception|LinkageError|OutOfMemoryError ignored){
                 // Loading the game still works with its original dialogue and completed cached lines.
             }finally{
-                Map<String,String> ready=Collections.unmodifiableMap(stored);
-                last=new Cached(id,ready,Collections.unmodifiableMap(shown));
-                try{if(!stored.isEmpty())save(file,stored);}catch(Exception ignored){}
+                cache.complete();
                 int matched=prepared,eligible=total;
                 a.runOnUiThread(()->{
                     handler.removeCallbacks(endWait);

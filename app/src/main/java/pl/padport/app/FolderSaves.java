@@ -58,6 +58,23 @@ final class FolderSaves {
         return scanMv(source.title,source.prefix,current.keySet(),reader,version,
             id->source.entry(String.format(Locale.ROOT,"data/Map%03d.json",id))!=null);
     }
+    static String extension(GameSource source){return "MV".equals(source.engine)?".rpgsave":"MZ".equals(source.engine)?".rmmzsave":null;}
+    static Candidate manual(GameSource source,List<SaveSourcePicker.Entry> files)throws IOException{
+        Map<String,SaveSourcePicker.Entry> selected=new LinkedHashMap<>();
+        boolean mv="MV".equals(source.engine);
+        Pattern pattern=mv?MV_SLOT:SLOT;
+        String index=mv?"global.rpgsave":"global.rmmzsave";
+        for(var file:files){
+            String name=file.name();if(!name.equalsIgnoreCase(index)&&!pattern.matcher(name).matches())continue;
+            if(selected.putIfAbsent("save/"+name,file)!=null)throw new IOException("Multiple selected files have the same save name");
+        }
+        Data reader=(path,limit)->SaveSourcePicker.read(source.context.getContentResolver(),selected.get(path),limit);
+        if(!mv)return scan(source.engine,source.title,"",selected.keySet(),reader);
+        int version=0;
+        try{if(!selected.isEmpty())version=new JSONObject(new String(source.read("data/System.json",8*1024*1024),StandardCharsets.UTF_8)).optInt("versionId",0);}
+        catch(Exception ignored){}
+        return scanMv(source.title,"",selected.keySet(),reader,version,id->source.entry(String.format(Locale.ROOT,"data/Map%03d.json",id))!=null);
+    }
     private static final String[] COLUMNS={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,
         DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE};
     private static Cursor children(ContentResolver store,Uri tree,String dir) throws IOException {

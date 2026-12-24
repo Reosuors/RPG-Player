@@ -276,4 +276,21 @@
     <string name="launcher_engines">Silniki RPG Maker</string>
     <string name="launcher_licenses">Licencje open source</string>
     <string name="launcher_about_text">Foldery gier pozostają na miejscu. Ustawienia i zapisy są przechowywane osobno dla każdej gry.</string>
+    <string name="hint_title">Wskazówka</string>
+    <string name="hint_instruction">Instrukcja na ekranie: %1$s</string>
+    <string name="hint_authored">Wskazówka z aktywnego zdarzenia: %1$s</string>
+    <string name="hint_sign">Na pobliskiej tablicy jest napis: %1$s</string>
+    <string name="hint_exit">W pobliżu jest wyjście z mapy. Skorzystaj z niego, jeśli szukasz drogi wyjścia.</string>
+    <string name="hint_no_clue">Nie ma pewnej wskazówki na tym ekranie. Przeczytaj pobliską tablicę lub porozmawiaj z postacią i spróbuj ponownie.</string>
+    <string name="hint_in_area">Obszar: %1$s\n\n%2$s</string>
+    <string name="hint_web">Szukaj poradnika</string>
+    <string name="hint_web_preview">Otworzy przeglądarkę i wyszuka nazwę gry oraz obszar poniżej. Zapisy i dialogi nie są wysyłane.\n\n%1$s</string>
+    <string name="hint_web_open">Otwórz wyszukiwanie</string>
+    <string name="hint_no_browser">Nie znaleziono przeglądarki.</string>
+    <string name="save_pick_files">Wybierz zapisy %1$s</string>
+    <string name="save_pick_folder">Wybierz katalog zapisów</string>
+    <string name="save_pick_backup">Wybierz kopię PadPort</string>
+    <string name="save_pick_confirm">Pasujące zapisy: %1$d. Odrzucone: %2$d. Import użyje tylko wolnych miejsc. Pliki źródłowe nie zostaną zmienione. Gra wróci do ekranu tytułowego.</string>
+    <string name="save_pick_no_match">Brak pasujących zapisów (odrzucone: %1$d). Wybierz katalog zapisów tej gry lub wybierz pliki zapisów razem z indeksem globalnym, jeśli jest dostępny.</string>
+    <string name="save_pick_confirm_native">Pasujące zapisy: %1$d. Odrzucone: %2$d. Tylko wolne miejsca; pliki źródłowe bez zmian. Importuj zapisy z tej samej gry. Może być konieczne ponowne otwarcie ekranu wczytywania.</string>
 </resources>

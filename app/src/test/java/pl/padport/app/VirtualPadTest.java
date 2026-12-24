@@ -56,6 +56,17 @@ public class VirtualPadTest {
             }
         }
     }
+    @Test public void directionalDragIsForgivingWithoutAccidentalDiagonalOrActionPress(){
+        VirtualPadLayout pad=new VirtualPadLayout(1280,720,1.5f);
+        float x=pad.dpadX,y=pad.dpadY,r=pad.dpadRadius;
+        assertEquals(1<<12,pad.movementAt(x+r*.24f,y-r*.9f));
+        assertEquals(1<<15,pad.movementAt(x+r*.7f,y+r*.13f));
+        assertEquals((1<<12)|(1<<15),pad.movementAt(x+r*.5f,y-r*.5f));
+        assertFalse(pad.inDpad(x+r*1.3f,y));assertTrue(pad.inDragRange(x+r*1.3f,y));
+        assertFalse(pad.inDragRange(x+r*2f,y));
+        VirtualPadState state=active();state.touch(2,1<<12);state.paused(true);
+        state.paused(false);state.touch(9,pad.movementAt(x,y-r*.8f));assertEquals(1<<12,state.buttons());
+    }
     @Test public void rgssUsesTheSameTouchButtonState(){
         VirtualPadState state=active();state.touch(0,(1<<12)|(1<<15));state.touch(1,1);
         Set<Integer> keys=RgssKeys.pressed(new RgssKeys.State(){
