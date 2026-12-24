@@ -33,6 +33,19 @@ final class Library {
         List<JSONObject> list=all(c);
         replaceRecord(list,record);save(c,list);
     }
+    static int addNew(Context c,List<JSONObject> records){
+        List<JSONObject> original=all(c);int count=addNewRecords(original,records);
+        if(count>0)save(c,original);
+        return count;
+    }
+    static int addNewRecords(List<JSONObject> original,List<JSONObject> records){
+        var known=new java.util.HashSet<String>();
+        for(JSONObject game:original)known.add(game.optString("id"));
+        int count=0;
+        for(JSONObject record:records){String id=record.optString("id");if(!id.isBlank()&&known.add(id)){original.add(record);count++;}}
+        if(count>0)sortByLastPlayed(original);
+        return count;
+    }
     static void markPlayed(Context c,String id){
         List<JSONObject> list=all(c);
         if(markPlayed(list,id,System.currentTimeMillis()))save(c,list);

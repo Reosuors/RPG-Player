@@ -254,4 +254,13 @@
     <string name="cheats_current_level">Poziom %1$d</string>
     <string name="cheats_session_warning">Opcja działa tylko w bieżącej sesji offline. Zdarzenia gry nadal mogą narzucać walki, obrażenia i ruch.</string>
     <string name="cheats_level_warning">Poziomy i doświadczenie mogą odblokować umiejętności i zmienić postęp. Użyj osobnego miejsca zapisu.</string>
+    <string name="batch_title">Gry w tym folderze</string>
+    <string name="batch_row">%1$s (%2$s) • %3$s</string>
+    <string name="batch_add">Dodaj wybrane gry</string>
+    <string name="batch_existing">Już w bibliotece: %1$d.</string>
+    <string name="batch_unreadable">Nie udało się sprawdzić folderów: %1$d.</string>
+    <string name="batch_limit">Osiągnięto limit skanowania. Wybierz mniejszy folder, aby sprawdzić pozostałe gry.</string>
+    <string name="batch_no_new">Wszystkie wykryte gry są już w bibliotece.</string>
+    <string name="batch_rgss">Obsługa XP, VX i VX Ace jest eksperymentalna.</string>
+    <string name="batch_result">Dodano: %1$d. Już w bibliotece: %2$d. Nie dodano: %3$d.</string>
 </resources>

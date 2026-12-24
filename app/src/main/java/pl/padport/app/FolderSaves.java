@@ -32,7 +32,7 @@ final class FolderSaves {
         Map<String,GameSource.Entry> current=new LinkedHashMap<>();
         try{
             ContentResolver store=source.context.getContentResolver();
-            String root=DocumentsContract.getTreeDocumentId(source.tree);
+            String root=source.rootDocumentId;
             for(String name:List.of("save","saves"))readSaveDirectory(store,source.tree,root,name+"/",current,engine);
             if("www/".equals(source.prefix)){
                 String www=childDirectory(store,source.tree,root,"www");

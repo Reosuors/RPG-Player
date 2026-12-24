@@ -21,6 +21,7 @@ final class GameSource {
     final Context context;
     final Uri tree;
     final String id;
+    final String rootDocumentId;
     String title,engine,prefix="";
     /** RPG Maker XP/VX/VX Ace (RGSS): executable base name and RGSS version; null/0 for MV/MZ. */
     String exec;
@@ -32,19 +33,28 @@ final class GameSource {
     record Entry(String documentId,long size) {}
     private record Dir(String id,String path) {}
 
-    GameSource(Context c,Uri uri) throws Exception {
-        context=c;tree=uri;
-        byte[] digest=MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes(StandardCharsets.UTF_8));
+    GameSource(Context c,Uri uri) throws Exception {this(c,uri,DocumentsContract.getTreeDocumentId(uri));}
+    GameSource(Context c,Uri tree,String root) throws Exception {
+        context=c;this.tree=tree;rootDocumentId=root;
+        Uri identity=root.equals(DocumentsContract.getTreeDocumentId(tree))?tree:DocumentsContract.buildTreeDocumentUri(tree.getAuthority(),root);
+        id=identity(identity.toString());
+    }
+    static String identity(String value) throws Exception {
+        byte[] digest=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         StringBuilder name=new StringBuilder();
-        for(int i=0;i<12;i++) name.append(String.format(Locale.ROOT,"%02x",digest[i]));
-        id=name.toString();
+        for(int i=0;i<12;i++)name.append(String.format(Locale.ROOT,"%02x",digest[i]));
+        return name.toString();
+    }
+    static GameSource forRecord(Context c,JSONObject metadata) throws Exception {
+        Uri tree=Uri.parse(metadata.getString("uri"));
+        return new GameSource(c,tree,metadata.optString("rootDocumentId",DocumentsContract.getTreeDocumentId(tree)));
     }
     String origin() {return "https://g"+id+".padport.local";}
     void scan() throws Exception {
         entries.clear();caseIndex.clear();
         ContentResolver resolver=context.getContentResolver();
         ArrayDeque<Dir> queue=new ArrayDeque<>();
-        queue.add(new Dir(DocumentsContract.getTreeDocumentId(tree),""));
+        queue.add(new Dir(rootDocumentId,""));
         Set<String> visited=new HashSet<>();
         while(!queue.isEmpty()) {
             Dir dir=queue.remove();
@@ -59,21 +69,26 @@ final class GameSource {
                     String path=dir.path()+name;
                     if(DocumentsContract.Document.MIME_TYPE_DIR.equals(type)) queue.add(new Dir(doc,path+"/"));
                     else {
-                        entries.put(path,new Entry(doc,cursor.isNull(3)?-1:cursor.getLong(3)));
-                        String lower=path.toLowerCase(Locale.ROOT);
-                        if(caseIndex.containsKey(lower)) caseIndex.put(lower,"");
-                        else caseIndex.put(lower,path);
+                        recordEntry(path,new Entry(doc,cursor.isNull(3)?-1:cursor.getLong(3)));
                     }
                 }
             }
         }
+        identify();
+        saveIndex();
+    }
+    void recordEntry(String path,Entry entry){
+        entries.put(path,entry);String lower=path.toLowerCase(Locale.ROOT);
+        if(caseIndex.containsKey(lower))caseIndex.put(lower,"");else caseIndex.put(lower,path);
+    }
+    void identify() throws Exception {
         prefix="";exec=null;rgss=0;
-        if(find("index.html")==null && find("www/index.html")==null) {
+        String rootEngine=webEngine(""), alternateEngine=webEngine("www/");
+        if(rootEngine==null&&alternateEngine==null) {
             if (hasClassicHeader("RPG_RT.ldb", "LcfDataBase") && hasClassicHeader("RPG_RT.lmt", "LcfMapTree")) {
                 engine=CLASSIC;
-                String treeName=folderName(resolver);
+                String treeName=folderName(context.getContentResolver());
                 title=treeName==null||treeName.trim().isEmpty()?"RPG Maker "+CLASSIC:treeName;
-                saveIndex();
                 return;
             }
             RgssGame.Info info=RgssGame.detect(new RgssGame.Files(){
@@ -82,24 +97,23 @@ final class GameSource {
             });
             if(info!=null) {
                 exec=info.exec();rgss=info.version();engine=info.engine();title=info.title();
-                saveIndex();
                 return;
             }
         }
-        if(find("index.html")==null) {
-            if(find("www/index.html")!=null) prefix="www/";
-            else throw new IOException(AppLanguage.text(context,R.string.index_missing));
-        }
-        engine=find(prefix+"js/rmmz_core.js")!=null?"MZ":find(prefix+"js/rpg_core.js")!=null?"MV":null;
-        if(engine==null) throw new IOException(AppLanguage.text(context,R.string.unsupported_engine));
+        if(rootEngine==null&&alternateEngine==null)throw new IOException(AppLanguage.text(context,
+            find("index.html")==null&&find("www/index.html")==null?R.string.index_missing:R.string.unsupported_engine));
+        prefix=rootEngine!=null?"":"www/";engine=rootEngine!=null?rootEngine:alternateEngine;
         JSONObject system=new JSONObject(new String(read("data/System.json",8*1024*1024),StandardCharsets.UTF_8));
         title=system.optString("gameTitle","RPG Maker "+engine);
         if(title.trim().isEmpty()) title="RPG Maker "+engine;
-        saveIndex();
+    }
+    String webEngine(String path){
+        if(find(path+"index.html")==null||find(path+"data/System.json")==null)return null;
+        return find(path+"js/rmmz_core.js")!=null?"MZ":find(path+"js/rpg_core.js")!=null?"MV":null;
     }
     private String folderName(ContentResolver resolver) {
         String treeName=null;
-        Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree));
+        Uri root=DocumentsContract.buildDocumentUriUsingTree(tree,rootDocumentId);
         try(Cursor cursor=resolver.query(root,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)) {
             if(cursor!=null&&cursor.moveToFirst()) treeName=cursor.getString(0);
         }
@@ -152,6 +166,7 @@ final class GameSource {
     }
     JSONObject metadata() throws Exception {
         JSONObject result=new JSONObject().put("id",id).put("uri",tree.toString()).put("title",title).put("engine",engine).put("prefix",prefix);
+        if(!rootDocumentId.equals(DocumentsContract.getTreeDocumentId(tree)))result.put("rootDocumentId",rootDocumentId);
         if(exec!=null) result.put("exec",exec).put("rgss",rgss);
         return result;
     }
@@ -195,7 +210,8 @@ final class GameSource {
         java.nio.file.Files.move(tmp.toPath(),indexFile().toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
     static GameSource restore(Context c,JSONObject metadata) throws Exception {
-        GameSource s=new GameSource(c,Uri.parse(metadata.getString("uri")));
+        GameSource s=forRecord(c,metadata);
+        if(!s.id.equals(metadata.optString("id")))throw new IOException("Game folder identity changed");
         JSONObject index;
         try(InputStream in=new FileInputStream(s.indexFile())) {index=new JSONObject(new String(readBounded(c,in,32*1024*1024),StandardCharsets.UTF_8));}
         s.title=index.getString("title");s.engine=index.getString("engine");s.prefix=index.getString("prefix");
@@ -203,9 +219,7 @@ final class GameSource {
         JSONArray files=index.getJSONArray("files");
         for(int i=0;i<files.length();i++) {
             JSONArray entry=files.getJSONArray(i);String path=entry.getString(0);
-            s.entries.put(path,new Entry(entry.getString(1),entry.getLong(2)));
-            String lower=path.toLowerCase(Locale.ROOT);
-            if(s.caseIndex.containsKey(lower)) s.caseIndex.put(lower,""); else s.caseIndex.put(lower,path);
+            s.recordEntry(path,new Entry(entry.getString(1),entry.getLong(2)));
         }
         // Fail early for revoked folder permissions, instead of leaving a black screen.
         try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":"index.html")) { }

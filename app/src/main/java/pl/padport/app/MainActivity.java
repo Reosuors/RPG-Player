@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.ActivityNotFoundException;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.text.format.Formatter;
 import android.util.Log;
@@ -14,6 +15,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -159,7 +161,7 @@ public class MainActivity extends LocalizedActivity {
             if(panel.getChildCount()>0)settings.addView(panel);
         Ui.menuDialog(this,game.optString("title"),
                     new String[]{getString(R.string.refresh_game),getString(R.string.card_artwork),getString(R.string.remove_game)},settings,(d,n)->{
-                if(n==0)scan(Uri.parse(game.optString("uri")));
+                if(n==0)scanOne(null,game);
                 else if(n==1)artworkOptions(game);
                 else{
                     Library.remove(this,game.optString("id"));show();
@@ -213,21 +215,103 @@ public class MainActivity extends LocalizedActivity {
             try {
                 Uri uri=data.getData();
                 if((data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0) throw new SecurityException(getString(R.string.folder_permission_missing));
-                // Write access is kept only so that PC-only runtime files can be deleted on request.
-                if((data.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0)
-                    getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                else getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                scan(uri);
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                scanPicked(uri,(data.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0);
             } catch(Exception e) {error(e);}
         }
     }
-    private void scan(Uri uri) {
-        if(scanning) return;scanning=true;show();
+    private void scanPicked(Uri uri,boolean mayWrite) {
+        if(scanning)return;scanning=true;show();
+        worker.execute(()->{
+            try{
+                String rootId=DocumentsContract.getTreeDocumentId(uri);
+                GameCollection.Result result=new FolderBatch(getApplicationContext(),uri).discover();
+                runOnUiThread(()->{
+                    if(isDestroyed())return;
+                    scanning=false;
+                    if(result.hits().size()==1&&result.hits().get(0).document().equals(rootId)){
+                        // Only the existing single-game cleanup flow can retain write access.
+                        if(mayWrite)try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
+                        catch(SecurityException ignored){}
+                        scanOne(uri,null);
+                    }else{
+                        show();offerBatch(uri,result);
+                    }
+                });
+            }catch(Exception e){runOnUiThread(()->{scanning=false;if(!isDestroyed()){show();error(e);}});}
+        });
+    }
+    private HashSet<String> libraryIds(){
+        var ids=new HashSet<String>();for(JSONObject record:Library.all(this))ids.add(record.optString("id"));return ids;
+    }
+    private void offerBatch(Uri uri,GameCollection.Result result){
+        var known=libraryIds();var candidates=new ArrayList<GameCollection.Hit>();int existing=0;
+        for(var hit:result.hits()){
+            if(GameCollection.contains(known,hit)){existing++;continue;}
+            known.add(hit.id());if(!hit.alias().isEmpty())known.add(hit.alias());candidates.add(hit);
+        }
+        var notes=new ArrayList<String>();
+        if(existing>0)notes.add(getString(R.string.batch_existing,existing));
+        if(result.unreadable()>0)notes.add(getString(R.string.batch_unreadable,result.unreadable()));
+        if(result.limited())notes.add(getString(R.string.batch_limit));
+        if(candidates.isEmpty()){
+            String message=result.hits().isEmpty()?getString(R.string.index_missing):getString(R.string.batch_no_new);
+            if(!notes.isEmpty())message+="\n\n"+String.join("\n",notes);
+            new AlertDialog.Builder(this).setTitle(R.string.batch_title).setMessage(message).setPositiveButton(R.string.ok,null).show();return;
+        }
+        if(candidates.stream().anyMatch(h->h.engine().equals("XP")||h.engine().equals("VX")||h.engine().equals("VX Ace")))notes.add(getString(R.string.batch_rgss));
+        CharSequence[] labels=new CharSequence[candidates.size()];boolean[] selected=new boolean[candidates.size()];
+        for(int i=0;i<candidates.size();i++){
+            var hit=candidates.get(i);
+            labels[i]=getString(R.string.batch_row,hit.title(),hit.engine(),hit.label());selected[i]=true;
+        }
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(R.string.batch_title)
+            .setMultiChoiceItems(labels,selected,(d,n,on)->{
+                selected[n]=on;boolean any=false;for(boolean item:selected)any|=item;
+                ((AlertDialog)d).getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(any);
+            }).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.batch_add,(d,n)->{
+                var chosen=new ArrayList<GameCollection.Hit>();for(int i=0;i<selected.length;i++)if(selected[i])chosen.add(candidates.get(i));
+                addBatch(uri,chosen);
+            });
+        if(!notes.isEmpty()){
+            LinearLayout box=Ui.column(this);box.addView(Ui.text(this,String.join("\n",notes),13,Ui.MUTED));dialog.setView(Ui.dialogContent(this,box));
+        }
+        dialog.show();
+    }
+    private void addBatch(Uri uri,List<GameCollection.Hit> choices){
+        if(scanning||choices.isEmpty())return;
+        scanning=true;show();
+        worker.execute(()->{
+            var records=new ArrayList<JSONObject>();var failed=new ArrayList<String>();var known=libraryIds();
+            int skipped=0;
+            for(var hit:choices){
+                if(GameCollection.contains(known,hit)){skipped++;continue;}
+                try{
+                    GameSource source=new GameSource(getApplicationContext(),uri,hit.document());
+                    if(!source.id.equals(hit.id()))throw new IllegalStateException("Folder identity changed");
+                    source.scan();
+                    if(!source.engine.equals(hit.engine())||!source.title.equals(hit.title()))throw new IllegalStateException("Game identity changed");
+                    records.add(source.metadata());known.add(hit.id());if(!hit.alias().isEmpty())known.add(hit.alias());
+                }catch(Exception e){failed.add(hit.label());}
+            }
+            int skippedEarly=skipped;
+            runOnUiThread(()->{
+                int added=Library.addNew(getApplicationContext(),records);
+                scanning=false;if(isDestroyed())return;show();
+                String status=getString(R.string.batch_result,added,skippedEarly+records.size()-added,failed.size());
+                if(!failed.isEmpty())new AlertDialog.Builder(this).setTitle(R.string.batch_title).setMessage(status+"\n\n"+String.join("\n",failed)).setPositiveButton(R.string.ok,null).show();
+                else Toast.makeText(this,status,Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+    private void scanOne(Uri uri,JSONObject existing) {
+        if(scanning)return;scanning=true;show();
         worker.execute(()->{
             try {
-                GameSource source=new GameSource(this,uri);source.scan();JSONObject record=source.metadata();
+                GameSource source=existing==null?new GameSource(this,uri):GameSource.forRecord(this,existing);
+                source.scan();JSONObject record=source.metadata();
                 try{ArtworkStore.invalidateAutomatic(getApplicationContext(),source.id);}catch(Exception e){Log.w("PadPort","Unable to refresh thumbnail",e);}
-                PcRuntimeFiles.Result pcFiles=!source.isClassic()&&writable(uri)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
+                PcRuntimeFiles.Result pcFiles=!source.isClassic()&&writable(source.tree)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
                 runOnUiThread(()->{
                     if(isDestroyed()) return;
                     scanning=false;

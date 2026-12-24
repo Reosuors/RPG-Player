@@ -254,4 +254,13 @@
     <string name="cheats_current_level">المستوى %1$d</string>
     <string name="cheats_session_warning">يؤثر في جلسة اللعب الفردية الحالية فقط. قد تستمر المعارك أو الأضرار أو الحركة المبرمجة داخل أحداث اللعبة.</string>
     <string name="cheats_level_warning">قد تفتح المستويات والخبرة مهارات وتغيّر تقدّمك. استخدم خانة حفظ منفصلة.</string>
+    <string name="batch_title">الألعاب في هذا المجلد</string>
+    <string name="batch_row">%1$s (%2$s) • %3$s</string>
+    <string name="batch_add">إضافة الألعاب المحددة</string>
+    <string name="batch_existing">%1$d موجودة في مكتبتك من قبل.</string>
+    <string name="batch_unreadable">تعذّر فحص %1$d من المجلدات.</string>
+    <string name="batch_limit">تم بلوغ حدّ الفحص. اختر مجلدًا أصغر لفحص الألعاب التي لم تظهر.</string>
+    <string name="batch_no_new">كل الألعاب المكتشفة موجودة في مكتبتك من قبل.</string>
+    <string name="batch_rgss">دعم XP وVX وVX Ace تجريبي.</string>
+    <string name="batch_result">تمت الإضافة: %1$d. موجودة من قبل: %2$d. لم تتم الإضافة: %3$d.</string>
 </resources>
