@@ -65,11 +65,12 @@ final class RgssRuntime {
         if (!game.isDirectory() && !game.mkdirs()) throw new IOException(context.getString(R.string.rgss_storage_error));
         if (!saves.isDirectory() && !saves.mkdirs()) throw new IOException(context.getString(R.string.rgss_storage_error));
         Map<String, Long> old = manifest(), current = new HashMap<>();
+        NativeFolderSaves.Engine saveEngine=NativeFolderSaves.engine(source);
         List<String> copy = new ArrayList<>();
         long total = 0;
         for (Map.Entry<String, GameSource.Entry> e : source.entries.entrySet()) {
             String path = e.getKey();
-            if (skipped(path)) continue;
+            if (skipped(path)||NativeFolderSaves.slot(saveEngine,path)>0) continue;
             long size = e.getValue().size();
             current.put(path, size);
             File target = inside(game, path);
@@ -100,7 +101,7 @@ final class RgssRuntime {
             old.put(path, current.get(path));
         }
         for (String path : old.keySet()) {
-            if (current.containsKey(path)) continue;
+            if (current.containsKey(path)||NativeFolderSaves.slot(saveEngine,path)>0) continue;
             File target = inside(game, path);
             if (target.isFile() && !target.delete()) throw new IOException(context.getString(R.string.rgss_storage_error));
         }
@@ -181,7 +182,7 @@ final class RgssRuntime {
                 if (child.isDirectory()) { queue.add(child); continue; }
                 String relative = child.getCanonicalPath().substring(rootPath.length() + 1).replace(File.separatorChar, '/');
                 if (exclude != null && exclude.contains(relative)) continue;
-                if (relative.endsWith(".padport-tmp")) continue;
+                if (relative.endsWith(".padport-tmp")||(child.getName().startsWith(".save-import-")&&child.getName().endsWith(".part"))) continue;
                 zip.putNextEntry(new ZipEntry(prefix + relative));
                 Files.copy(child.toPath(), zip);
                 zip.closeEntry();
@@ -201,7 +202,7 @@ final class RgssRuntime {
      * so re-adding the folder restores the progress.
      */
     void deleteGameCopy() throws IOException {
-        for (String path : manifest().keySet()) Files.deleteIfExists(inside(game, path).toPath());
+        for (String path : manifest().keySet()) if(!NativeFolderSaves.stockSlot(path)) Files.deleteIfExists(inside(game, path).toPath());
         prune(game);
         Files.deleteIfExists(manifestFile().toPath());
         Files.deleteIfExists(new File(base, "mkxp.json").toPath());

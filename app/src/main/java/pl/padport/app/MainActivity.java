@@ -26,7 +26,7 @@ public class MainActivity extends LocalizedActivity {
     private boolean scanning;
     private boolean recentOrderChanged, preparing;
     private String artworkGame;
-    private int generation;
+    private int generation,tab,settingsTab;
     private final List<GameCard> cards=new ArrayList<>();
     private ViewTreeObserver artworkObserver;
     private final ViewTreeObserver.OnScrollChangedListener artworkScroll=this::loadVisibleArtwork;
@@ -38,7 +38,7 @@ public class MainActivity extends LocalizedActivity {
         if(!isTaskRoot()&&intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_LAUNCHER)){
             finish();return;
         }
-        if(state!=null)artworkGame=state.getString("artworkGame");show();
+        if(state!=null){artworkGame=state.getString("artworkGame");tab=state.getInt("tab");settingsTab=state.getInt("settingsTab");}show();
     }
     @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);}
     @Override protected void onResume(){
@@ -46,61 +46,119 @@ public class MainActivity extends LocalizedActivity {
         if(recentOrderChanged){recentOrderChanged=false;show();}
         else if(root!=null)root.post(this::loadVisibleArtwork);
     }
-    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("artworkGame",artworkGame);}
+    @Override protected void onSaveInstanceState(Bundle out){super.onSaveInstanceState(out);out.putString("artworkGame",artworkGame);out.putInt("tab",tab);out.putInt("settingsTab",settingsTab);}
     private void show() {
         if(artworkObserver!=null&&artworkObserver.isAlive())artworkObserver.removeOnScrollChangedListener(artworkScroll);
         generation++;for(GameCard card:cards)card.releaseArtwork();cards.clear();
-        root=Ui.screen(this);
-        Button add=Ui.primaryButton(this,getString(scanning?R.string.indexing:R.string.add_game_short),R.drawable.ic_add,this::pickFolder);
-        add.setEnabled(!scanning);
-        ImageButton options=Ui.iconButton(this,R.drawable.ic_settings,getString(R.string.app_settings_title),this::settings);
-        root.addView(Ui.topBar(this,Ui.wordmark(this),options,add));
+        LauncherShell shell=new LauncherShell(this,tab,this::selectTab);
+        root=shell.content;
         List<JSONObject> games=Library.all(this);
-        int width=getResources().getConfiguration().screenWidthDp-44;
-        boolean wide=width>=560;
-        if(games.isEmpty())root.addView(emptyLibrary());
-        int first=0;
-        if(!games.isEmpty()&&games.get(0).optLong("lastPlayed",0)>0){
-            // The last played game gets the big card; the rest of the library follows as a grid.
-            root.addView(Ui.label(this,R.string.continue_playing));
-            root.addView(card(games.get(0),GameCard.Style.HERO,wide),new LinearLayout.LayoutParams(-1,-2));
-            first=1;
-        }
-        if(games.size()>first){
-            root.addView(Ui.label(this,R.string.library_heading));
-            // Columns from the width: one on narrow phones, two on most phones, up to four on wide screens.
-            int gap=Ui.dp(this,10),columns=Math.max(1,Math.min(4,(width+10)/(170+10)));
-            LinearLayout line=null;
-            for(int i=first;i<games.size();i++){
-                int slot=(i-first)%columns;
-                if(slot==0){
-                    line=Ui.row(this);line.setGravity(android.view.Gravity.TOP);line.setBaselineAligned(false);
-                    LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=gap;root.addView(line,rp);
-                }
-                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(slot>0)cp.setMarginStart(gap);
-                line.addView(card(games.get(i),GameCard.Style.TILE,wide),cp);
-            }
-            // Keep the last row's tiles the same width as the others.
-            int rest=(games.size()-first)%columns;
-            for(int i=rest;rest>0&&i<columns;i++){
-                LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,1,1);cp.setMarginStart(gap);line.addView(Ui.space(this),cp);
-            }
-        }
-        TextView footer=Ui.text(this,getString(R.string.library_footer,BuildConfig.VERSION_NAME),12,Ui.META);footer.setPadding(0,Ui.dp(this,20),0,0);
-        root.addView(footer);
+        boolean sideSettings=tab==LauncherShell.SETTINGS&&shell.available>=775;
+        if(tab==LauncherShell.HOME||sideSettings){
+            showHome(games,shell.available-(sideSettings?259:0));
+            if(sideSettings)shell.aside(settingsPanel());
+        }else if(tab==LauncherShell.LIBRARY){
+            heading(R.string.launcher_games,false);
+            grid(games,shell.available,false);
+            if(games.isEmpty())root.addView(emptyLibrary());
+        }else if(tab==LauncherShell.SETTINGS)root.addView(settingsPanel(),new LinearLayout.LayoutParams(-1,-2));
+        else about();
         artworkObserver=root.getViewTreeObserver();artworkObserver.addOnScrollChangedListener(artworkScroll);
         root.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->loadVisibleArtwork());
         root.post(this::loadVisibleArtwork);
     }
-    private void settings(){
-        LinearLayout preferences=Ui.column(this);
-        preferences.addView(VirtualControllerSettings.checkbox(this,ignored->{}));
-        preferences.addView(DisplayRate.checkbox(this));
-        Ui.menuDialog(this,getString(R.string.app_settings_title),
-            new String[]{getString(R.string.controllers_button),getString(R.string.dialogue_title),getString(R.string.close)},preferences,(dialog,n)->{
-                if(n==0)startActivity(new Intent(this,ControllerActivity.class));
-                else if(n==1)DialogueSettings.show(this,null,()->false,ignored->{},()->{});
-            }).show();
+    private void selectTab(int page){tab=page;show();}
+    @Override public void onBackPressed(){
+        if(tab!=LauncherShell.HOME)selectTab(LauncherShell.HOME);else super.onBackPressed();
+    }
+    private int dp(int value){return Ui.dp(this,value);}
+    private void showHome(List<JSONObject> games,int width){
+        boolean pair=width>=360;LinearLayout row=pair?Ui.row(this):Ui.column(this);
+        if(pair)row.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
+        JSONObject last=!games.isEmpty()&&games.get(0).optLong("lastPlayed",0)>0?games.get(0):null;
+        LinearLayout resume=Ui.column(this);resume.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        resume.setGravity(android.view.Gravity.CENTER);resume.setPadding(dp(6),dp(4),dp(6),dp(4));
+        resume.setBackground(LauncherShell.gradient(this,0xFF8A50D2,0xFF5931AB,8));resume.setForeground(Ui.focusRing(this,dp(8)));
+        TextView action=LauncherShell.text(this,"▶  "+getString(R.string.continue_playing),pair?17:16,Ui.TEXT);action.setGravity(android.view.Gravity.CENTER);action.setTypeface(Ui.medium());action.setMaxLines(2);
+        resume.addView(action,new LinearLayout.LayoutParams(-1,-2));
+        TextView detail=LauncherShell.text(this,last==null?getString(R.string.launcher_none):getString(R.string.launcher_last,last.optString("title")),11,0xFFF1DEFE);
+        detail.setGravity(android.view.Gravity.CENTER);detail.setMaxLines(2);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        if(last!=null){resume.setFocusable(true);resume.setClickable(true);resume.setOnClickListener(v->launchGame(last,GameEngine.player(this,last)));}
+        else resume.setAlpha(.76f);
+        row.addView(resume,pair?new LinearLayout.LayoutParams(0,dp(106),.32f):new LinearLayout.LayoutParams(-1,dp(76)));
+        LinearLayout.LayoutParams art=pair?new LinearLayout.LayoutParams(0,dp(106),.68f):new LinearLayout.LayoutParams(-1,dp(104));
+        if(pair)art.leftMargin=dp(9);else art.topMargin=dp(8);
+        row.addView(LauncherShell.banner(this),art);root.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        heading(R.string.launcher_games,true);
+        grid(games,width,true);
+        if(games.isEmpty())root.addView(emptyLibrary());
+    }
+    private void heading(int label,boolean seeAll){
+        LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));
+        TextView title=LauncherShell.text(this,getString(label),17,Ui.TEXT);title.setTypeface(Ui.medium());
+        line.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        if(seeAll){
+            Button all=Ui.button(this,getString(R.string.launcher_all),()->selectTab(LauncherShell.LIBRARY));
+            all.setTextColor(Ui.MUTED);all.setTextSize(12);all.setMinHeight(dp(44));all.setMinimumHeight(dp(44));
+            all.setBackground(Ui.surface(this,0,dp(7),false));all.setPadding(dp(5),0,dp(4),0);all.setMinWidth(0);all.setMinimumWidth(0);
+            line.addView(all,new LinearLayout.LayoutParams(-2,dp(44)));
+        }
+        root.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        android.view.View rule=new android.view.View(this);rule.setBackgroundColor(Ui.LINE);
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(1));rp.bottomMargin=dp(9);root.addView(rule,rp);
+    }
+    private void grid(List<JSONObject> games,int width,boolean home){
+        int gap=dp(8),columns=Math.max(1,Math.min(4,(width+8)/126));
+        int count=home?Math.min(games.size(),Math.max(1,columns-1)):games.size();
+        int total=count+1;LinearLayout line=null;
+        for(int i=0;i<total;i++){
+            int slot=i%columns;
+            if(slot==0){line=Ui.row(this);line.setGravity(android.view.Gravity.TOP);line.setBaselineAligned(false);
+                LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=gap;root.addView(line,rp);}
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(slot>0)cp.setMarginStart(gap);
+            if(i<count)line.addView(card(games.get(i),GameCard.Style.TILE,width>=540),cp);else{
+                int tileWidth=Math.max(70,(width-8*(columns-1))/columns);
+                Button add=Ui.button(this,"+\n"+getString(scanning?R.string.indexing:R.string.add_game_short),this::pickFolder);
+                add.setTextColor(0xFFCEB8F2);add.setTextSize(15);add.setGravity(android.view.Gravity.CENTER);add.setPadding(dp(4),0,dp(4),0);
+                add.setBackground(Ui.surface(this,0xFF261D44,dp(8),true));add.setEnabled(!scanning);
+                cp.height=dp(Math.round(tileWidth*9f/16f)+64);line.addView(add,cp);
+            }
+        }
+        int rest=total%columns;
+        for(int i=rest;rest>0&&i<columns;i++){
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,1,1);cp.setMarginStart(gap);line.addView(Ui.space(this),cp);
+        }
+    }
+    private LinearLayout settingsPanel(){
+        LinearLayout panel=Ui.column(this);panel.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);panel.setPadding(dp(8),dp(7),dp(8),dp(12));
+        LinearLayout title=Ui.row(this);TextView name=LauncherShell.text(this,"⚙  "+getString(R.string.app_settings_title),19,Ui.TEXT);name.setTypeface(Ui.medium());
+        title.addView(name,new LinearLayout.LayoutParams(0,-2,1));Button close=Ui.button(this,"×",()->selectTab(LauncherShell.HOME));
+        close.setContentDescription(getString(R.string.close));close.setMinWidth(0);close.setMinimumWidth(0);close.setPadding(0,0,0,0);title.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));panel.addView(title);
+        int[] labels={R.string.launcher_display,R.string.launcher_controls,R.string.launcher_other};
+        LinearLayout tabs=Ui.row(this);panel.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
+        for(int i=0;i<labels.length;i++){
+            int index=i;Button b=Ui.button(this,labels[i],()->{settingsTab=index;show();});b.setPadding(dp(2),0,dp(2),0);b.setTextSize(12);
+            b.setBackground(Ui.surface(this,settingsTab==i?0xFF7146B5:0xFF261D44,dp(6),true));b.setSelected(settingsTab==i);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);if(i>0)lp.setMarginStart(dp(4));tabs.addView(b,lp);
+        }
+        LinearLayout body=Ui.column(this);body.setPadding(dp(8),dp(5),dp(8),dp(5));body.setBackground(LauncherShell.panel(this,0xFF211936,8,Ui.LINE));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(8);panel.addView(body,bp);
+        if(settingsTab==0)body.addView(DisplayRate.checkbox(this));
+        else if(settingsTab==1){
+            body.addView(VirtualControllerSettings.checkbox(this,ignored->{}));
+            body.addView(VirtualControllerSettings.transparencyControl(this));
+            body.addView(Ui.button(this,R.string.controllers_button,()->startActivity(new Intent(this,ControllerActivity.class))));
+        }else body.addView(Ui.button(this,R.string.dialogue_title,()->DialogueSettings.show(this,null,()->false,ignored->{},()->{})));
+        return panel;
+    }
+    private void about(){
+        heading(R.string.launcher_about,false);
+        LinearLayout plate=Ui.card(this);plate.addView(Ui.title(this,getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME));
+        plate.addView(Ui.text(this,R.string.launcher_about_text,14,Ui.MUTED));
+        plate.addView(Ui.text(this,R.string.launcher_engines,16,Ui.TEXT));plate.addView(Ui.text(this,R.string.library_hint,13,Ui.MUTED));
+        plate.addView(Ui.text(this,R.string.launcher_licenses,16,Ui.TEXT));
+        plate.addView(Ui.text(this,"RPG Player / PadPort: GPL-3.0-or-later\nEasyRPG Player • mkxp-z • GeckoView",13,Ui.MUTED));
+        root.addView(plate,new LinearLayout.LayoutParams(-1,-2));
     }
     private GameCard card(JSONObject game,GameCard.Style style,boolean wide){
         // Engine is read at launch time, so a change in the ⋮ menu applies to the next Play.
@@ -221,7 +279,7 @@ public class MainActivity extends LocalizedActivity {
         }
     }
     private void scanPicked(Uri uri,boolean mayWrite) {
-        if(scanning)return;scanning=true;show();
+        if(scanning)return;if(tab!=LauncherShell.HOME)tab=LauncherShell.LIBRARY;scanning=true;show();
         worker.execute(()->{
             try{
                 String rootId=DocumentsContract.getTreeDocumentId(uri);
@@ -305,7 +363,7 @@ public class MainActivity extends LocalizedActivity {
         });
     }
     private void scanOne(Uri uri,JSONObject existing) {
-        if(scanning)return;scanning=true;show();
+        if(scanning)return;if(tab!=LauncherShell.HOME)tab=LauncherShell.LIBRARY;scanning=true;show();
         worker.execute(()->{
             try {
                 GameSource source=existing==null?new GameSource(this,uri):GameSource.forRecord(this,existing);

@@ -137,6 +137,11 @@ public class RgssActivity extends SDLActivity {
                 String text = getString(R.string.rgss_copying, percent, (int)(done >> 20), (int)(total >> 20));
                 runOnUiThread(() -> { if (status != null) status.setText(text); });
             });
+            try {
+                NativeFolderSaves.ImportResult imported=NativeFolderSaves.run(source,runtime.game,runtime.saves);
+                if(imported.added()>0)runOnUiThread(()->FolderSaveDialog.result(this,
+                    "{\"added\":"+imported.added()+",\"skipped\":"+imported.skipped()+"}"));
+            } catch(IOException|SecurityException e) {Log.w(TAG,"Source save folder could not be checked",e);}
             File config = classicEngine()?null:runtime.configure(this, source);
             boolean companion=!classicEngine()&&DualScreenProfile.TO_THE_MOON.equals(DualScreenProfile.identify(source.title,source.engine));
             if(companion)Os.setenv("PADPORT_TTM_COMPANION",new File(runtime.base,"companion").getAbsolutePath(),true);

@@ -62,6 +62,7 @@ public class PlayerActivity extends LocalizedActivity {
                 if(metadata==null)throw new IOException(getString(R.string.game_not_in_library));
                 GameSource src=GameSource.restore(this,metadata);
                 src.autoFolderSaves=FolderSaves.scan(src);
+                log(src.autoFolderSaves.logLine());
                 runOnUiThread(()->{if(!isDestroyed())setup(src);});
             } catch(Exception e){runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle(R.string.launch_error)
                 .setMessage(getString(R.string.launch_error_details,e.toString())).setPositiveButton(R.string.back,(d,n)->finish()).setOnCancelListener(d->finish()).show();});}

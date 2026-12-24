@@ -71,6 +71,23 @@ public class FolderSavesTest {
         assertEquals(1,FolderSaves.scanMv("Fixture MV","www/",data.keySet(),(path,limit)->data.get(path),1572,id->false).slots().length());
         assertEquals(0,FolderSaves.scan("MZ","Fixture MV","www/",data.keySet(),(path,limit)->data.get(path)).slots().length());
     }
+    @Test public void scansDotSaveDirectoriesAndRecoversOnlyMissingMvIndexEntries() throws Exception {
+        byte[] raw=mv("slot"),index=mv("index");
+        Map<String,byte[]> files=new HashMap<>();
+        files.put("www/.Save/global.rpgsave",index);
+        files.put("www/.Save/file1.rpgsave",raw);
+        files.put("www/.Save/file3.rpgsave",raw);
+        files.put("www/.Save/file8.rpgsave",raw);
+        files.put("www/.Save/file9.rpgsave",raw);
+        files.put(".saves/file4.rpgsave",raw);
+        var ok=FolderSaves.scanMv("Fixture MV","www/",files.keySet(),(path,limit)->files.get(path),1572,id->id==5);
+        Set<Integer> ids=new TreeSet<>();for(int i=0;i<ok.slots().length();i++)ids.add(ok.slots().getJSONObject(i).getInt("id"));
+        assertEquals(Set.of(1,3,4,9),ids); // 8 has an index entry claiming another title.
+        var mismatch=FolderSaves.scanMv("Fixture MV","www/",files.keySet(),(path,limit)->files.get(path),3000,id->id==5);
+        assertEquals(2,mismatch.slots().length());
+        assertEquals(1,mismatch.slots().getJSONObject(0).getInt("id"));
+        assertEquals(3,mismatch.slots().getJSONObject(1).getInt("id"));
+    }
     @Test public void scanMZRootSavesAndRawZlibWithoutCrossPairing() throws Exception {
         JSONObject save=new JSONObject();
         for(String key:List.of("system","screen","timer","switches","variables","selfSwitches","actors","party","map","player"))save.put(key,new JSONObject());

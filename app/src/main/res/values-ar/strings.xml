@@ -263,4 +263,17 @@
     <string name="batch_no_new">كل الألعاب المكتشفة موجودة في مكتبتك من قبل.</string>
     <string name="batch_rgss">دعم XP وVX وVX Ace تجريبي.</string>
     <string name="batch_result">تمت الإضافة: %1$d. موجودة من قبل: %2$d. لم تتم الإضافة: %3$d.</string>
+    <string name="launcher_home">الرئيسية</string>
+    <string name="launcher_about">حول التطبيق</string>
+    <string name="launcher_games">ألعابي</string>
+    <string name="launcher_all">عرض الكل</string>
+    <string name="launcher_last">آخر لعبة: %1$s</string>
+    <string name="launcher_none">ما لعبت أي لعبة بعد</string>
+    <string name="launcher_adventure">مغامرة جديدة بانتظارك…</string>
+    <string name="launcher_display">الشاشة</string>
+    <string name="launcher_controls">التحكم</string>
+    <string name="launcher_other">أخرى</string>
+    <string name="launcher_engines">محركات RPG Maker</string>
+    <string name="launcher_licenses">تراخيص المصادر المفتوحة</string>
+    <string name="launcher_about_text">مجلدات الألعاب بتضل بمكانها. إعدادات وحفظ كل لعبة بينحفظوا بشكل منفصل.</string>
 </resources>

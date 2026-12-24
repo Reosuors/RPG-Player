@@ -263,4 +263,17 @@
     <string name="batch_no_new">Wszystkie wykryte gry są już w bibliotece.</string>
     <string name="batch_rgss">Obsługa XP, VX i VX Ace jest eksperymentalna.</string>
     <string name="batch_result">Dodano: %1$d. Już w bibliotece: %2$d. Nie dodano: %3$d.</string>
+    <string name="launcher_home">Start</string>
+    <string name="launcher_about">O aplikacji</string>
+    <string name="launcher_games">Moje gry</string>
+    <string name="launcher_all">Zobacz wszystkie</string>
+    <string name="launcher_last">Ostatnia gra: %1$s</string>
+    <string name="launcher_none">Nie uruchomiono jeszcze gry</string>
+    <string name="launcher_adventure">Czeka nowa przygoda…</string>
+    <string name="launcher_display">Ekran</string>
+    <string name="launcher_controls">Sterowanie</string>
+    <string name="launcher_other">Inne</string>
+    <string name="launcher_engines">Silniki RPG Maker</string>
+    <string name="launcher_licenses">Licencje open source</string>
+    <string name="launcher_about_text">Foldery gier pozostają na miejscu. Ustawienia i zapisy są przechowywane osobno dla każdej gry.</string>
 </resources>

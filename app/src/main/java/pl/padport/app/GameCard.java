@@ -28,7 +28,7 @@ final class GameCard extends LinearLayout {
         super(activity);this.game=game;
         boolean hero=style==Style.HERO,side=hero&&wide;
         setOrientation(side?HORIZONTAL:VERTICAL);
-        int radius=Ui.dp(activity,hero?16:14);
+        int radius=Ui.dp(activity,hero?12:8);
         GradientDrawable plate=Ui.background(Ui.RAISED,radius);plate.setStroke(Math.max(1,Ui.dp(activity,1)),Ui.LINE);
         setBackground(plate);setClipToOutline(true);
         // The ring is a foreground, so it also shows over the artwork.
@@ -51,12 +51,12 @@ final class GameCard extends LinearLayout {
         else addView(art,new LayoutParams(-1,-2));
 
         LinearLayout info=Ui.column(activity);
-        int pad=Ui.dp(activity,hero?18:12);
-        info.setPadding(pad,Ui.dp(activity,hero?14:10),Ui.dp(activity,hero?18:6),Ui.dp(activity,hero?16:10));
+        int pad=Ui.dp(activity,hero?18:8);
+        info.setPadding(pad,Ui.dp(activity,hero?14:7),Ui.dp(activity,hero?18:4),Ui.dp(activity,hero?16:7));
         if(side){info.setGravity(Gravity.CENTER_VERTICAL);addView(info,new LayoutParams(0,-1,.58f));}
         else addView(info,new LayoutParams(-1,-2));
 
-        TextView name=Ui.text(activity,title,hero?22:15,Ui.TEXT);name.setTypeface(Ui.medium());name.setPadding(0,0,0,0);
+        TextView name=Ui.text(activity,title,hero?22:14,Ui.TEXT);name.setTypeface(Ui.medium());name.setPadding(0,0,0,0);
         name.setMaxLines(hero?2:1);name.setEllipsize(TextUtils.TruncateAt.END);
 
         LinearLayout meta=Ui.row(activity);

@@ -85,6 +85,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                 if (metadata == null) throw new IOException(getString(R.string.game_not_in_library));
                 GameSource game = GameSource.restore(this, metadata);
                 game.autoFolderSaves = FolderSaves.scan(game);
+                log(game.autoFolderSaves.logLine());
                 GameHttpServer http = new GameHttpServer(getApplicationContext(), game, this::log);
                 runOnUiThread(() -> { if (isDestroyed() || isFinishing()) http.close(); else start(game, http); });
             } catch (Exception e) {

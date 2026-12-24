@@ -16,18 +16,10 @@ import android.widget.*;
 import java.util.Locale;
 
 final class Ui {
-    // Palette: octet.design "Personalized app" - #f6f6f6 #6d6a6b #5c5a59 #4d4847 #1d1c1d + accent
-    // (the theme in res/values/styles.xml uses the same values). The palette's accent
-    // #907783 (hue 331, 10 % saturation) is made more intense: ACCENT #D16197 (same hue,
-    // 55 %), 4.75:1 on BG, so dark text on it (the focused Play button) stays readable. On CARD
-    // it has only 2.5:1, so text uses ACCENT_TEXT (#D16197 + 35 % #f6f6f6: 7.4:1 on BG,
-    // 3.9:1 on CARD). MUTED is #f6f6f6 + 35 % #907783 (10.6:1 on BG, 5.6:1 on CARD) -
-    // the palette greys are too dark for text on cards (#6d6a6b on #4d4847 = 1.7:1).
-    // Flat surfaces: RAISED is one step above BG (cards, dialogs), LINE its hairline edge,
-    // META small secondary text (5.6:1 on RAISED). WORDMARK is the banner's dusty mauve.
-    static final int BG=0xFF1D1C1D,CARD=0xFF4D4847,SURFACE=0xFF5C5A59,OUTLINE=0xFF6D6A6B,
-        TEXT=0xFFF6F6F6,MUTED=0xFFD2CACE,ACCENT=0xFFD16197,ACCENT_TEXT=0xFFDE95B8,
-        RAISED=0xFF292728,LINE=0xFF3A3637,META=0xFFA59CA1,WORDMARK=0xFFB08497;
+    // Violet surfaces and pale type, following the launcher's reference palette.
+    static final int BG=0xFF141028,CARD=0xFF2A2146,SURFACE=0xFF382861,OUTLINE=0xFF8064A4,
+        TEXT=0xFFF7EEFF,MUTED=0xFFDCD0EC,ACCENT=0xFFB88BFA,ACCENT_TEXT=0xFFD4B5FF,
+        RAISED=0xFF221A3D,LINE=0xFF3B2B61,META=0xFFC0ABD9,WORDMARK=0xFFE0C5FF;
     private static final int[][] STATES={
         {-android.R.attr.state_enabled},{android.R.attr.state_pressed},{android.R.attr.state_focused},
         {android.R.attr.state_selected},{android.R.attr.state_hovered},{}

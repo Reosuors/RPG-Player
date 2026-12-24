@@ -18,11 +18,14 @@ final class FolderSaves {
     private static final int MAX_FILE=512*1024, MAX_JSON=4*1024*1024, MAX_BATCH=450*1024;
     private static final Pattern SLOT=Pattern.compile("file(0|[1-9][0-9]?)\\.rmmzsave",Pattern.CASE_INSENSITIVE);
     private static final Pattern MV_SLOT=Pattern.compile("file([1-9][0-9]?)\\.rpgsave",Pattern.CASE_INSENSITIVE);
+    private static final List<String> SAVE_DIRS=List.of("save","saves",".save",".saves");
     private static final List<String> CONTENTS=List.of("system","screen","timer","switches","variables","selfSwitches","actors","party","map","player");
     private FolderSaves() { }
 
     interface Data {byte[] read(String path,int limit) throws IOException;}
-    record Candidate(String engine,String title,int found,int rejected,JSONArray slots) {
+    record Candidate(String engine,String title,int found,int rejected,JSONArray slots,String diagnostics) {
+        Candidate(String engine,String title,int found,int rejected,JSONArray slots){this(engine,title,found,rejected,slots,"");}
+        String logLine(){return "Folder save scan: "+engine+", found="+found+", ready="+slots.length()+", rejected="+rejected+diagnostics;}
         JSONObject toJson() throws Exception {return new JSONObject().put("engine",engine).put("title",title).put("slots",slots);}
     }
     static Candidate scan(GameSource source) {
@@ -33,12 +36,12 @@ final class FolderSaves {
         try{
             ContentResolver store=source.context.getContentResolver();
             String root=source.rootDocumentId;
-            for(String name:List.of("save","saves"))readSaveDirectory(store,source.tree,root,name+"/",current,engine);
+            for(String name:SAVE_DIRS)readSaveDirectory(store,source.tree,root,name+"/",current,engine);
             if("www/".equals(source.prefix)){
                 String www=childDirectory(store,source.tree,root,"www");
-                if(www!=null)for(String name:List.of("save","saves"))readSaveDirectory(store,source.tree,www,"www/"+name+"/",current,engine);
+                if(www!=null)for(String name:SAVE_DIRS)readSaveDirectory(store,source.tree,www,"www/"+name+"/",current,engine);
             }
-        }catch(Exception ignored){return new Candidate(engine,source.title,0,0,new JSONArray());}
+        }catch(Exception ignored){return new Candidate(engine,source.title,0,0,new JSONArray(),", source directory unreadable or ambiguous");}
         Data reader=(path,limit)->{
             var entry=current.get(path);
             if(entry==null||entry.size()>limit)throw new IOException("Invalid save size");
@@ -91,7 +94,7 @@ final class FolderSaves {
     private record SaveLayout(List<SaveDir> dirs,Set<Integer> ambiguous,int found){}
     private static SaveLayout layout(String prefix,Collection<String> paths,boolean mv){
         var folders=new LinkedHashSet<String>();
-        for(String name:List.of("save/","saves/")){folders.add(prefix+name);folders.add(name);}
+        for(String name:SAVE_DIRS){folders.add(prefix+name+"/");folders.add(name+"/");}
         List<SaveDir> dirs=new ArrayList<>();Set<Integer> seen=new HashSet<>(),ambiguous=new HashSet<>();
         Pattern pattern=mv?MV_SLOT:SLOT;String indexName=mv?"global.rpgsave":"global.rmmzsave";
         int found=0;
@@ -120,8 +123,10 @@ final class FolderSaves {
     }
     private static Candidate validate(String engine,String title,SaveLayout layout,Data data,int version,java.util.function.IntPredicate hasMap){
         boolean mv=engine.equals("MV");JSONArray slots=new JSONArray();int remaining=MAX_BATCH;
+        int missingIndex=0,brokenIndex=0,wrongIndex=0,wrongVersion=0,unknownMap=0,invalid=0,ambiguous=0,recovered=0,limited=0;
         for(var dir:layout.dirs()){
-            if(dir.duplicateIndex()||(dir.global()==null&&(!mv||version<=0)))continue;
+            if(dir.duplicateIndex()){brokenIndex+=dir.files().size();continue;}
+            if(dir.global()==null&&(!mv||version<=0)){missingIndex+=dir.files().size();continue;}
             try{
                 JSONArray info=null;
                 if(dir.global()!=null){
@@ -130,28 +135,41 @@ final class FolderSaves {
                 }
                 for(var slot:dir.files().entrySet()){
                     int id=slot.getKey();JSONObject meta=info==null?null:info.optJSONObject(id);
-                    if(layout.ambiguous().contains(id)||(info!=null&&(meta==null||!title.equals(meta.optString("title",null))||
-                        (mv&&!"RPGMV".equals(meta.optString("globalId",null)))||meta.toString().length()>16000||!safeJson(meta,0,true))))continue;
+                    if(layout.ambiguous().contains(id)){ambiguous++;continue;}
+                    // An empty MV index entry may come from an incomplete copy. A conflicting or invalid
+                    // entry is not empty: keep rejecting those, including every missing MZ entry.
+                    if(meta==null){if(!mv||(info!=null&&!info.isNull(id))){missingIndex++;continue;}}
+                    else if(!title.equals(meta.optString("title",null))||(mv&&!"RPGMV".equals(meta.optString("globalId",null)))||
+                        meta.toString().length()>16000||!safeJson(meta,0,true)){wrongIndex++;continue;}
                     try{
                         byte[] raw=data.read(slot.getValue(),MAX_FILE);
-                        if(raw==null||raw.length>remaining)continue;
+                        if(raw==null||raw.length>remaining){limited++;continue;}
                         String decoded,encoded;
                         if(mv){encoded=mvEncoded(raw);decoded=MvSaveCompression.decode(encoded,MAX_JSON);}
                         else{var mz=readMz(raw);decoded=mz.json();encoded=Base64.getEncoder().encodeToString(mz.zip());}
                         JSONObject payload=new JSONObject(decoded);
-                        if(!CONTENTS.stream().allMatch(key->payload.optJSONObject(key)!=null)||!safeJson(payload,0,false))continue;
-                        // No recovery if a matching index exists but is broken, conflicting or for a different game.
-                        if(meta==null&&mv)meta=recoverMvInfo(payload,title,version,hasMap);
-                        if(meta==null)continue;
+                        if(!CONTENTS.stream().allMatch(key->payload.optJSONObject(key)!=null)||!safeJson(payload,0,false)){invalid++;continue;}
+                        // Recovery for a missing MV entry still requires exact version and a map in this game.
+                        if(meta==null&&mv){
+                            if(payload.getJSONObject("system").optInt("_versionId",-1)!=version){wrongVersion++;continue;}
+                            int map=payload.getJSONObject("map").optInt("_mapId",0);
+                            if(map<=0||map>=10000||!hasMap.test(map)){unknownMap++;continue;}
+                            meta=recoverMvInfo(payload,title,version,hasMap);
+                            if(meta!=null)recovered++;
+                        }
+                        if(meta==null){invalid++;continue;}
                         JSONObject accepted=new JSONObject().put("id",id).put("metadata",meta).put(mv?"mv":"zip",encoded);
                         int size=accepted.toString().getBytes(StandardCharsets.UTF_8).length;
-                        if(size>remaining)continue;
+                        if(size>remaining){limited++;continue;}
                         slots.put(accepted);remaining-=size;
-                    }catch(Exception|StackOverflowError ignored){/* A broken slot does not block sound saves. */}
+                    }catch(Exception|StackOverflowError ignored){invalid++;/* A broken slot does not block sound saves. */}
                 }
-            }catch(Exception|StackOverflowError ignored){/* Missing or broken matching index. */}
+            }catch(Exception|StackOverflowError ignored){brokenIndex+=dir.files().size();}
         }
-        return new Candidate(engine,title,layout.found(),layout.found()-slots.length(),slots);
+        return new Candidate(engine,title,layout.found(),layout.found()-slots.length(),slots,
+            ", missing index="+missingIndex+", unreadable index="+brokenIndex+", conflicting index="+wrongIndex+
+            ", version mismatch="+wrongVersion+", unknown map="+unknownMap+", invalid="+invalid+
+            ", duplicate="+ambiguous+", limit="+limited+", index recovered="+recovered);
     }
     private static JSONObject recoverMvInfo(JSONObject save,String title,int version,java.util.function.IntPredicate hasMap) throws Exception {
         JSONObject system=save.getJSONObject("system"),map=save.getJSONObject("map");
