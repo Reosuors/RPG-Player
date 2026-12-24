@@ -11,6 +11,9 @@ import java.util.regex.Pattern;
 final class DialogueBatch {
     static final int MAX_PHRASES=4500;
     private static final Pattern ESC=Pattern.compile("\\\\(?:[A-Za-z]+(?:\\[[^\\]\\r\\n]{0,128}\\])?|[^\\r\\n])|[\\r\\n\\f\\x1b]");
+    // Keep in step with the MV live parser: do not feed nameplates, name tokens or waits to the model.
+    private static final Pattern MV_ESC=Pattern.compile("<(?:WordWrap|BR|line break)>|\\\\N(?:[1-5]|C|R)?<(?:[^<>\\\\\\r\\n]+|\\\\[NVP]\\[\\d{1,4}\\])+>|\\\\[NVP]\\[\\d{1,4}\\]|\\\\[.!|^><]|\\r?\\n",Pattern.CASE_INSENSITIVE);
+    private static final Pattern MV_INVALID=Pattern.compile("[\\x00-\\x09\\x0b-\\x0d\\x0e-\\x1f\\x7f]");
     private static final Pattern LATIN=Pattern.compile("[a-zA-Z]");
     private static final Pattern ARABIC=Pattern.compile("[\\x{0600}-\\x{06ff}\\x{0750}-\\x{077f}\\x{08a0}-\\x{08ff}]");
     private static final Pattern BAD_OUTPUT=Pattern.compile("[\\\\\\x00-\\x1f\\x7f\\u202a-\\u202e]");
@@ -63,10 +66,29 @@ final class DialogueBatch {
                 JSONArray fields=line.optJSONArray("parameters");
                 if(fields!=null){if(block.length()>0)block.append('\n');block.append(fields.optString(0,""));}
             }
-            if(block.length()>1600||block.indexOf("\u001b")>=0||(mv&&(block.indexOf("\\")>=0||block.indexOf("\f")>=0)))continue;
-            String[] split=ESC.split(block,-1);if(split.length>17)continue;
+            if(block.length()>1600||block.indexOf("\u001b")>=0||(mv&&MV_INVALID.matcher(block).find()))continue;
+            String[] split=(mv?MV_ESC:ESC).split(block,-1);if(split.length>17)continue;
+            if(mv&&Arrays.stream(split).anyMatch(value->value.indexOf('\\')>=0||value.indexOf('<')>=0||value.indexOf('>')>=0))continue;
             for(String part:split)add(part,result);
         }
+    }
+    static Set<Integer> nearbyMaps(Object map, BooleanSupplier stop){
+        Set<Integer> found=new LinkedHashSet<>();
+        if(!(map instanceof JSONObject))return found;
+        JSONArray events=((JSONObject)map).optJSONArray("events");if(events==null)return found;
+        for(int i=0;i<events.length()&&!stop.getAsBoolean();i++){
+            JSONObject event=events.optJSONObject(i);JSONArray pages=event==null?null:event.optJSONArray("pages");if(pages==null)continue;
+            for(int n=0;n<pages.length()&&!stop.getAsBoolean();n++){
+                JSONObject page=pages.optJSONObject(n);JSONArray list=page==null?null:page.optJSONArray("list");if(list==null)continue;
+                for(int k=0;k<list.length()&&!stop.getAsBoolean();k++){
+                    JSONObject row=list.optJSONObject(k);if(row==null||row.optInt("code")!=201)continue;
+                    JSONArray params=row.optJSONArray("parameters");if(params==null||params.optInt(0,-1)!=0)continue;
+                    int target=params.optInt(1,-1);if(target>0&&target<10000)found.add(target);
+                    if(found.size()==4)return found;
+                }
+            }
+        }
+        return found;
     }
     static void display(String path,Object json,Set<String> result){
         if(path.equalsIgnoreCase("data/System.json")&&json instanceof JSONObject){

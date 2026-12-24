@@ -96,7 +96,16 @@ final class DialogueWarmup {
                 try {Object sys=json(source,"data/System.json");DialogueBatch.display("data/System.json",sys,display);if(sys instanceof JSONObject){int map=((JSONObject)sys).optInt("startMapId");if(map>0&&map<10000)first=String.format(Locale.ROOT,"data/Map%03d.json",map);}}
                 catch(IOException|JSONException ignored){}
                 Set<String> paths=new LinkedHashSet<>();
-                if(!first.isEmpty())paths.add(first);
+                Object firstData=null;
+                if(!first.isEmpty()){
+                    paths.add(first);
+                    // Formatted MV dialogue may fill the queue. Prepare the start map and its direct
+                    // exits before unrelated long maps and troop dialogue, without running events.
+                    if(mv&&!stop.getAsBoolean())try{
+                        firstData=json(source,first);
+                        for(int idNext:DialogueBatch.nearbyMaps(firstData,stop))paths.add(String.format(Locale.ROOT,"data/Map%03d.json",idNext));
+                    }catch(IOException|JSONException ignored){}
+                }
                 paths.add("data/CommonEvents.json");paths.add("data/Troops.json");
                 List<String> maps=new ArrayList<>();
                 for(String path:source.entries.keySet())if(path.startsWith(source.prefix)){
@@ -107,7 +116,7 @@ final class DialogueWarmup {
                 int count=0;
                 for(String path:paths){
                     if(stop.getAsBoolean()||phrases.size()>=DialogueBatch.MAX_PHRASES||count++>=1200)break;
-                    try{DialogueBatch.collect(path,json(source,path),mv,phrases,choices,stop);}
+                    try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path),mv,phrases,choices,stop);}
                     catch(IOException|JSONException ignored){}
                 }
                 for(String data:new String[]{"Items","Skills","Weapons","Armors","States"}){

@@ -5,9 +5,9 @@
     const controls = /(\\(?:[A-Za-z]+(?:\[[^\]\r\n]{0,128}\])?|[^\r\n])|[\r\n\f\x1b])/u;
     const badOutput = /[\\\x00-\x1f\x7f\u202a-\u202e]/u;
     const isText = value => /\p{L}/u.test(value);
-    async function translateBlock(original, translate) {
+    async function translateBlock(original, translate, split=null) {
         if (typeof original !== 'string' || !original.length || original.length > 1600 || original.includes('\x1b')) return null;
-        const tokens = original.split(controls);
+        const tokens = split||original.split(controls);
         if (tokens.length > 33) return null;
         let changed = false;
         const output = [];
@@ -16,11 +16,52 @@
             if (i % 2 || !isText(part) || arabic.test(part)) {output.push(part);continue;}
             const match = /^(\s*)(.*?)(\s*)$/us.exec(part);
             const result = await translate(match[2]);
-            if (typeof result !== 'string' || result.length > 1000 || !arabic.test(result) || badOutput.test(result)) return null;
-            output.push(match[1] + result.trim() + match[3]);
+            if (typeof result !== 'string' || result.length > 1000 || !arabic.test(result) || badOutput.test(result) || (split && /[<>]/.test(result))) return null;
+            const rendered=result.trim();
+            // A model may drop punctuation immediately after a protected actor/name lookup.
+            // Keep the resolved name separate from neighboring Arabic words in that case.
+            const isReference=s=>typeof s==='string'&&/^\\[NVP]\[/i.test(s);
+            const left=match[1]||(split&&isReference(tokens[i-1])&&/^\p{L}/u.test(rendered)?' ':'');
+            const right=match[3]||(split&&isReference(tokens[i+1])&&/\p{L}$/u.test(rendered)?' ':'');
+            output.push(left+rendered+right);
             changed = true;
         }
         return changed ? output.join('') : null;
+    }
+    // Only these formatting tokens may cross the MV translator. Keep YEP name boxes opaque,
+    // including any variable/name references inside them. MZ keeps its own existing path.
+    const mvTokens=/(<(?:WordWrap|BR|line break)>|\\N(?:[1-5]|C|R)?<(?:[^<>\\\r\n]+|\\[NVP]\[\d{1,4}\])+>|\\[NVP]\[\d{1,4}\]|\\[.!|^><]|\r?\n)/gi;
+    const mvWait=/\\([.!|^><])/g;
+    const mvConvertedWait=/\x1b([.!|^><])/g;
+    function mvParts(raw, nameBox) {
+        if(typeof raw!=='string'||raw.length>1600||/[\x00-\x09\x0b-\x0d\x0e-\x1f\x7f]/.test(raw))return null;
+        const parts=raw.split(mvTokens);
+        if(parts.length>33)return null;
+        for(let n=0;n<parts.length;n++){
+            if(n%2){if(!nameBox&&(/^</.test(parts[n])||/^\\N(?:[1-5]|C|R)?</i.test(parts[n])))return null;}
+            else if(/[\\<>]/.test(parts[n]))return null;
+        }
+        return parts;
+    }
+    function waitCodes(raw, rx){return Array.from(raw.matchAll(rx),m=>m[1]).join('');}
+    function fitMv(text, win, state) {
+        const width=win.contents?.width-(state.left||0)-8;
+        const rows=Math.floor(win.contents?.height/win.lineHeight?.());
+        if(!(width>0&&rows>0&&rows<=16)||typeof win.textWidth!=='function'||typeof win.contents?.drawText!=='function')return null;
+        const chunks=text.split(/(\x1b[.!|^><]|\n)/u);
+        if(chunks.some((s,i)=>!(i%2)&&/[\x00-\x1f\x7f<>\\]/.test(s)))return null;
+        let lineWidth=0,numRows=1,out='';
+        for(const part of chunks){
+            if(part==='\n'){lineWidth=0;numRows++;out+=part;continue;}
+            if(part.startsWith('\x1b')){out+=part;continue;}
+            for(const word of part.match(/\s+|[^\s]+/gu)||[]){
+                const next=win.textWidth(word);
+                if(!Number.isFinite(next)||next>width)return null;
+                if(lineWidth+next>width){lineWidth=0;numRows++;out+='\n';if(!word.trim())continue;}
+                lineWidth+=next;out+=word;
+            }
+        }
+        return numRows<=rows?out:null;
     }
     function fit(text, win, engine) {
         if (!win.contents || typeof win.textWidth !== 'function' || typeof win.lineHeight !== 'function') return text;
@@ -57,27 +98,35 @@
             (engine==='MZ' && typeof proto.createTextState !== 'function') ||
             (engine==='MV' && typeof proto.processNormalCharacter !== 'function')) return false;
         const originalWait=proto.updateWait, originalStart=proto.startMessage;
-        const mvTranslated=new WeakSet();
+        const mvTranslated=new WeakMap();
         if(engine==='MV'){
             const originalCharacters=proto.processNormalCharacter;
             proto.processNormalCharacter=function(state){
                 if(!mvTranslated.has(state))return originalCharacters.call(this,state);
                 // Stock MV draws one glyph per update. Draw each translated line as one shaped run.
-                const end=state.text.indexOf('\n',state.index);
-                const stop=end<0?state.text.length:end;
-                const text=state.text.slice(state.index,stop);
-                const left=state.left||0, width=this.contents.width-left-8;
-                this.contents.drawText(text,left,state.y,width,state.height,'right');
-                state.index=stop;
+                const draw=mvTranslated.get(state);
+                if(draw.y!==state.y){draw.y=state.y;draw.width=0;}
+                const remaining=state.text.slice(state.index);
+                const cut=remaining.search(/[\n\x1b]/u);
+                const text=cut<0?remaining:remaining.slice(0,cut);
+                if(!text)return originalCharacters.call(this,state);
+                const left=state.left||0, width=this.contents.width-left-8-draw.width;
+                const context=this.contents.context||this.contents._context, direction=context?.direction;
+                if(direction!=null)context.direction='rtl';
+                try{this.contents.drawText(text,left,state.y,width,state.height,'right');}
+                finally{if(direction!=null)context.direction=direction;}
+                draw.width+=this.textWidth(text);
+                state.index+=text.length;
             };
         }
         const cache=new Map(), active=new Map();
-        const queue = text => {
-            if(typeof text!=='string'||!text||text.length>1600||cache.has(text)||active.has(text)||active.size>=3||
-                (engine==='MV' && /[\\\f\x1b]/.test(text)))return;
+        const queue = (text,pane) => {
+            if(typeof text!=='string'||!text||text.length>1600||cache.has(text)||active.has(text)||active.size>=3)return;
+            const parts=engine==='MV'?mvParts(text,typeof pane.convertNameBox==='function'):null;
+            if(engine==='MV'&&!parts)return;
             const started=now();
             active.set(text,started);
-            Promise.resolve().then(()=>translateBlock(text,translate)).catch(()=>null).then(value=>{
+            Promise.resolve().then(()=>translateBlock(text,translate,parts)).catch(()=>null).then(value=>{
                 if (cache.size>=128)cache.delete(cache.keys().next().value);
                 cache.set(text,value);active.delete(text);
             });
@@ -91,24 +140,36 @@
             if(!enabled()||this._textState||this.pause)return false;
             const text=current();
             if (!text)return false;
-            queue(text);
-            return active.has(text) && now()-active.get(text)<Math.min(1000,Math.max(0,maxWaitMs));
+            queue(text,this);
+            return active.has(text) && now()-active.get(text)<Math.min(1000,Math.max(0,maxWaitMs)+(engine==='MV'&&/[\\<>]/.test(text)?450:0));
         };
         proto.startMessage=function(...args){
             const text=enabled()?current():null;
             const translated=text&&cache.get(text);
             if (!translated)return originalStart.apply(this,args);
-            const fitted=fit(translated,this,engine);
-            if(!fitted)return originalStart.apply(this,args);
             if(engine==='MV'){
-                const result=originalStart.apply(this,args);
+                const converter=this.convertEscapeCharacters;
+                const hadLocal=Object.prototype.hasOwnProperty.call(this,'convertEscapeCharacters');
+                let used=false;
+                if(typeof converter!=='function')return originalStart.apply(this,args);
+                this.convertEscapeCharacters=function(input,...rest){
+                    if(!used&&input===text){used=true;return converter.call(this,translated,...rest);}
+                    return converter.call(this,input,...rest);
+                };
+                let result;
+                try{result=originalStart.apply(this,args);}
+                finally{if(hadLocal)this.convertEscapeCharacters=converter;else delete this.convertEscapeCharacters;}
                 const state=this._textState;
-                if(state&&state.index===0&&state.text===text&&this.contents?.drawText){
-                    state.text=fitted;
-                    mvTranslated.add(state);
+                if(used&&state?.index===0&&typeof state.text==='string'){
+                    const converted=state.text;
+                    const fitted=waitCodes(text,mvWait)===waitCodes(converted,mvConvertedWait)?fitMv(converted,this,state):null;
+                    if(fitted){state.text=fitted;mvTranslated.set(state,{y:state.y,width:0});}
+                    else state.text=converter.call(this,text);
                 }
                 return result;
             }
+            const fitted=fit(translated,this,engine);
+            if(!fitted)return originalStart.apply(this,args);
             const hadLocal=Object.prototype.hasOwnProperty.call(this,'createTextState');
             const originalCreate=this.createTextState;
             this.createTextState=function(input,...state){return originalCreate.call(this,input===text?fitted:input,...state);};

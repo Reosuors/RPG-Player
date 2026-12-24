@@ -21,6 +21,23 @@ public class DialogueBatchTest {
         DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(list)),false,mz,()->false);
         assertEquals(5,mz.size());
     }
+    @Test public void mvKeepsNameBoxesActorLookupsAndWaitsOutOfTheModel(){
+        JSONArray list=new JSONArray().put(cmd(101,"")).put(cmd(401,"\\n<\\N[3]>Hello \\N[1], we should leave.\\.\\. "))
+            .put(cmd(401,"Wait at the gate!")).put(cmd(101,"")).put(cmd(401,"<WordWrap>Enter the room.\\|"))
+            .put(cmd(101,"")).put(cmd(401,"No translation for \\PX[13] custom position."))
+            .put(cmd(101,"")).put(cmd(401,"Only spoken words. \\! <BR> Still safe."));
+        Set<String> mv=new LinkedHashSet<>();
+        DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(list)),true,mv,()->false);
+        assertEquals(List.of("Hello",", we should leave.","Wait at the gate!","Enter the room.","Only spoken words.","Still safe."),new ArrayList<>(mv));
+    }
+    @Test public void mvPreparationOnlyPrioritizesBoundedLiteralStartMapExits(){
+        JSONArray commands=new JSONArray();
+        for(int map:new int[]{5,11,5,8,17,200})commands.put(new JSONObject().put("code",201).put("parameters",new JSONArray().put(0).put(map)));
+        commands.put(new JSONObject().put("code",201).put("parameters",new JSONArray().put(1).put(404)));
+        JSONObject obj=new JSONObject().put("events",new JSONArray().put(new JSONObject().put("pages",new JSONArray().put(row(commands)))));
+        assertEquals(List.of(5,11,8,17),new ArrayList<>(DialogueBatch.nearbyMaps(obj,()->false)));
+        assertTrue(DialogueBatch.nearbyMaps(obj,()->true).isEmpty());
+    }
     @Test public void checksOutputShapeAndStopsOnDemand(){
         assertTrue(DialogueBatch.valid("مرحبا"));assertFalse(DialogueBatch.valid("مرحبا\\n"));
         assertNotEquals(DialogueBatch.key("a"),DialogueBatch.key("b"));
