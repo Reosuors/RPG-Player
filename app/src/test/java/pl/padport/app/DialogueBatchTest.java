@@ -87,6 +87,18 @@ public class DialogueBatchTest {
         DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(commands)),true,new LinkedHashSet<>(),null,timed,()->false);
         assertEquals(Set.of("Native fast text."),timed);
     }
+    @Test public void mzScrollIndexKeepsPlainBoundedRowsAndLeavesMvScrollAlone(){
+        var script=new JSONArray().put(cmd(105,"")).put(cmd(405,"Read this.")).put(cmd(405,"Then scroll on."))
+            .put(cmd(105,"")).put(cmd(405,"Unsupported \\C[1]color."))
+            .put(cmd(105,"")).put(cmd(405,"<Plugin> Unsupported markup."))
+            .put(cmd(105,""));
+        for(int i=0;i<13;i++)script.put(cmd(405,"Too many rows "+i));
+        var data=new JSONArray().put(row(script));
+        Set<String> mz=new LinkedHashSet<>(),mv=new LinkedHashSet<>();
+        DialogueBatch.collect("data/CommonEvents.json",data,false,new LinkedHashSet<>(),null,mz,()->false);
+        DialogueBatch.collect("data/CommonEvents.json",data,true,new LinkedHashSet<>(),null,mv,()->false);
+        assertEquals(Set.of("Read this.","Then scroll on."),mz);assertTrue(mv.isEmpty());
+    }
     @Test public void checksOutputShapeAndStopsOnDemand(){
         assertTrue(DialogueBatch.valid("مرحبا"));assertFalse(DialogueBatch.valid("مرحبا\\n"));
         assertNotEquals(DialogueBatch.key("a"),DialogueBatch.key("b"));

@@ -52,6 +52,16 @@ public class DialogueCacheTest {
         for(int i=0;i<120;i++)oversized.timed("Wide "+i,"س".repeat(995));
         assertTrue(oversized.timed().size()>20);assertTrue(oversized.timed().size()<40);
     }
+    @Test public void newLiveWordsReopenTheBoundedIndexWithoutLosingSavedTimedEntries() throws Exception {
+        var store=new DialogueCache.Store(temp.newFile());store.load();
+        assertTrue(store.beginTimedIndex());store.endTimedIndex(true);
+        assertFalse(store.beginTimedIndex());
+        store.put("New entry","نص جديد");assertTrue(store.beginTimedIndex());
+        store.timed("New entry",store.get("New entry"));
+        store.put("In flight","نص آخر");store.endTimedIndex(true);
+        assertTrue(store.beginTimedIndex());store.endTimedIndex(true);
+        assertEquals("نص جديد",store.timed().get("New entry"));assertFalse(store.beginTimedIndex());
+    }
     @Test public void explicitSkipSurvivesWithoutQuotesAndCorruptCacheIsSafe() throws Exception {
         var f=temp.newFile();Files.writeString(f.toPath(),"{");
         var skipped=new DialogueCache.Store(f);skipped.load();assertFalse(skipped.prepared());

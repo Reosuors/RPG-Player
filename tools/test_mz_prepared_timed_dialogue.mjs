@@ -88,13 +88,13 @@ test('prepared overflow falls back to a whole original box without adding a wait
 });
 test('scroll, explicit input, and unsupported controls do not enter the prepared timed path',async()=>{
     const scroll=box({scroll:true});assert.equal(scroll.win.updateWait(),false);await tick();assert.deepEqual(scroll.requests,[]);
-    for(const options of [{choice:true},{source:fixture.replace('\\^','\\!\\^')},{source:fixture.replace('\\^','\\I[2]\\^')},{extension:false}]){
+    for(const options of [{choice:true},{source:fixture.replace('\\^','\\!\\^')},{source:fixture.replace('\\^','\\I[2]\\^')}]){
         const f=box(options);assert.equal(f.win.updateWait(),true);await tick();assert.equal(f.requests.length,1);
         f.win.startMessage();assert.equal(f.win._textState.rtl,false);
     }
 });
 
-test('native injected snapshots give complete known MZ boxes a fast path and leave unindexed or incomplete boxes on the old path',async()=>{
+test('native injected snapshots translate immediately and incomplete MZ boxes learn without delaying the current scene',async()=>{
     const complete=box({preparedTimed:dictionary});
     assert.equal(complete.win.updateWait(),false);
     complete.win.startMessage();complete.win.runNativePresentation();
@@ -107,8 +107,11 @@ test('native injected snapshots give complete known MZ boxes a fast path and lea
     assert.deepEqual(complete.requests,[]);
     for(const preparedTimed of [{},{'Another unrelated line.':'نص آخر'},Object.assign(Object.create(dictionary),{'Wait here.':dictionary['Wait here.']})]){
         const live=box({preparedTimed,model:s=>dictionary[s]});
-        assert.equal(live.win.updateWait(),true);
+        assert.equal(live.win.updateWait(),false);
+        live.win.startMessage();assert.equal(live.win._textState.rtl,false);
         await tick();assert.deepEqual(live.requests,Object.keys(dictionary));
+        assert.equal(live.win._textState.rtl,false);
+        live.win._textState=null;assert.equal(live.win.updateWait(),false);
         live.win.startMessage();assert.equal(live.win._textState.rtl,true);
         live.win.runNativePresentation();assert.deepEqual(live.chronology,[15,60,'auto-close']);
     }

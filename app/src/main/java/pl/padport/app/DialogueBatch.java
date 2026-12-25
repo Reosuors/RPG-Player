@@ -63,6 +63,25 @@ final class DialogueBatch {
                 }
                 continue;
             }
+            if(code==105&&!mv&&timed!=null){
+                // The scroll window has its own drawing path. Only index short plain rows for it.
+                List<String> lines=new ArrayList<>();int size=0,count=0;
+                while(i+1<commands.length()){
+                    JSONObject line=commands.optJSONObject(i+1);
+                    if(line==null||line.optInt("code")!=405)break;
+                    ++i;count++;if(count>12||size>1600)continue;
+                    JSONArray fields=line.optJSONArray("parameters");
+                    String value=fields==null?"":fields.optString(0,"");size+=value.length()+1;lines.add(value);
+                }
+                if(count>0&&count<=12&&size<=1600&&lines.stream().noneMatch(value->MV_INVALID.matcher(value).find()||value.indexOf('\n')>=0||value.indexOf('\\')>=0||value.indexOf('<')>=0||value.indexOf('>')>=0)){
+                    for(String line:lines){
+                        add(line,result);
+                        String phrase=line.trim();
+                        if(timed.size()<MAX_TIMED&&result.contains(phrase))timed.add(phrase);
+                    }
+                }
+                continue;
+            }
             if(code!=101)continue;
             // Preserve the actual screen look for programs that render escapes in MV.
             StringBuilder block=new StringBuilder();

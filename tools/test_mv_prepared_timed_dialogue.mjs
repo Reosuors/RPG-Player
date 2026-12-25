@@ -69,7 +69,12 @@ test('prepared stock MV uses cached text without a translator hold; incomplete c
     const complete=makeBox();assert.equal(complete.win.updateWait(),false);complete.win.startMessage();
     assert.equal(complete.win._textState.text,'Mina وصلنا إلى المحطة.\x1b.\nانتظر هنا.\x1b|\x1b^');
     assert.deepEqual(complete.requests,[]);
-    for(const options of [{data:{'Wait here.':dictionary['Wait here.']}},{plugin:true},{imported:true},{choice:true},
+    const cold=makeBox({data:{'Wait here.':dictionary['Wait here.']}});
+    assert.equal(cold.win.updateWait(),false);cold.win.startMessage();assert.match(cold.win._textState.text,/Wait here/);
+    await settle();assert.deepEqual(cold.requests,Object.keys(dictionary));assert.match(cold.win._textState.text,/Wait here/);
+    cold.win._textState=null;assert.equal(cold.win.updateWait(),false);cold.win.startMessage();
+    assert.match(cold.win._textState.text,/انتظر هنا/);
+    for(const options of [{plugin:true},{imported:true},{choice:true},
         {raw:original.replace('\\^','\\!\\^')},{raw:original.replace('Wait here.','Wait here.\\^').replace('\\|\\^','\\|')}]){
         const live=makeBox(options);assert.equal(live.win.updateWait(),true);await settle();
         assert.deepEqual(live.requests,Object.keys(dictionary));
@@ -101,6 +106,6 @@ test('external stock MV renders Arabic or whole English and still runs 15+60 nat
             }else assert.match(f.draws.map(d=>d.text).join(''),/We reached the station/);
             assert.equal(f.win.contents.context.direction,'ltr');
         }
-        // MV's existing shaped Arabic renderer reveals runs, not the original sequence of individual glyphs.
-        assert.ok(results[0].frames<results[1].frames);
+        // Both cases close at the same native update even though Arabic is drawn as shaped runs.
+        assert.equal(results[0].frames,results[1].frames);
     });

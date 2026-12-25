@@ -186,7 +186,7 @@ final class DialogueWarmup {
                         }
                     }
                 }finally{if(setup!=null)setup.close();}
-                if(!stop.getAsBoolean())cache.endTimedIndex(true);
+                if(!stop.getAsBoolean()&&cache.beginTimedIndex())cache.endTimedIndex(true);
             }catch(Exception|LinkageError|OutOfMemoryError ignored){
                 // Loading the game still works with its original dialogue and completed cached lines.
             }finally{

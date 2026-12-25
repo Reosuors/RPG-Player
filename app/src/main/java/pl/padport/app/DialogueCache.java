@@ -30,7 +30,7 @@ final class DialogueCache {
         private final File file;
         private final Map<String,String> words=new LinkedHashMap<>(128,.75f,true);
         private final Map<String,String> labels=new LinkedHashMap<>(), timed=new LinkedHashMap<>();
-        private int bytesEstimate,labelEstimate,timedEstimate;
+        private int bytesEstimate,labelEstimate,timedEstimate,wordRevision,timedScanRevision;
         private boolean loaded,prepared,queued,dirty,timedIndexed,timedIndexing;
         Store(File file){this.file=file;}
         synchronized void load(){
@@ -49,8 +49,8 @@ final class DialogueCache {
             }catch(Exception ignored){/* Ignore corrupt disk content; never prevent a game launch. */}
         }
         synchronized boolean prepared(){return prepared;}
-        synchronized boolean beginTimedIndex(){if(timedIndexed||timedIndexing)return false;timedIndexing=true;return true;}
-        synchronized void endTimedIndex(boolean success){timedIndexing=false;if(success&&!timedIndexed){timedIndexed=true;queue();}}
+        synchronized boolean beginTimedIndex(){if(timedIndexed||timedIndexing)return false;timedIndexing=true;timedScanRevision=wordRevision;return true;}
+        synchronized void endTimedIndex(boolean success){timedIndexing=false;if(success&&!timedIndexed&&timedScanRevision==wordRevision){timedIndexed=true;queue();}}
         synchronized Map<String,String> timed(){return Collections.unmodifiableMap(new LinkedHashMap<>(timed));}
         synchronized void timed(String phrase,String value){if(acceptTimed(phrase,value))queue();}
         private boolean acceptTimed(String phrase,String value){
@@ -64,7 +64,9 @@ final class DialogueCache {
         synchronized void complete(){if(!prepared){prepared=true;queue();}}
         synchronized String get(String phrase){return words.get(DialogueBatch.key(phrase));}
         synchronized Map<String,String> labels(){return Collections.unmodifiableMap(new LinkedHashMap<>(labels));}
-        synchronized void put(String phrase,String translation){if(accept(DialogueBatch.key(phrase),translation))queue();}
+        synchronized void put(String phrase,String translation){
+            if(accept(DialogueBatch.key(phrase),translation)){wordRevision++;timedIndexed=false;queue();}
+        }
         synchronized void label(String phrase,String translation){if(acceptLabel(phrase,translation))queue();}
         private boolean acceptLabel(String label,String translation){
             if(label==null||label.trim().isEmpty()||label.length()>360||Set.of("__proto__","constructor","prototype").contains(label)||!DialogueBatch.valid(translation))return false;

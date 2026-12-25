@@ -48,6 +48,20 @@
         return parts;
     }
     function waitCodes(raw, rx){return Array.from(raw.matchAll(rx),m=>m[1]).join('');}
+    // MV renders shaped Arabic in runs. Preserve the original number of native glyph updates per run.
+    function mvRunCadence(original, replacement){
+        const split=/(\x1b[.!|^><]|\n)/u;
+        const raw=original.split(split), localized=replacement.split(split);
+        if(raw.length!==localized.length)return null;
+        const slots=new Map();
+        let index=0;
+        for(let i=0;i<raw.length;i++){
+            if(i%2?raw[i]!==localized[i]:!raw[i]!==!localized[i])return null;
+            if(i%2===0&&raw[i])slots.set(index,raw[i].length);
+            index+=localized[i].length;
+        }
+        return slots;
+    }
     function fitMv(text, win, state, preserveRows=false) {
         const width=win.contents?.width-(state.left||0)-8;
         const rowHeight=preserveRows?Math.max(win.lineHeight?.(),state.height):win.lineHeight?.();
@@ -176,6 +190,12 @@
                 if(!mvTranslated.has(state))return originalCharacters.call(this,state);
                 // Stock MV draws one glyph per update. Draw each translated line as one shaped run.
                 const draw=mvTranslated.get(state);
+                if(draw.held?.index===state.index){
+                    if(this._showFast||this._lineShowFast||--draw.held.left<=0){
+                        state.index+=draw.held.size;draw.held=null;
+                    }
+                    return;
+                }
                 if(draw.y!==state.y){draw.y=state.y;draw.width=0;}
                 const remaining=state.text.slice(state.index);
                 const cut=remaining.search(/[\n\x1b]/u);
@@ -187,7 +207,9 @@
                 try{this.contents.drawText(text,left,state.y,width,state.height,'right');}
                 finally{if(direction!=null)context.direction=direction;}
                 draw.width+=this.textWidth(text);
-                state.index+=text.length;
+                const frames=draw.cadence?.get(state.index)||1;
+                if(frames>1&&!this._showFast&&!this._lineShowFast)draw.held={index:state.index,size:text.length,left:frames-1};
+                else state.index+=text.length;
             };
         }
         const cache=new Map(), active=new Map(), retryAfter=new Map();
@@ -215,32 +237,78 @@
             const game=window.$gameMessage;
             return game?.hasText?.() && !game.scrollMode?.() ? game.allText() : null;
         };
-        const preparedTiming=(text,pane)=>{
+        if(engine==='MZ'){
+            const scroll=window.Window_ScrollText?.prototype;
+            if(typeof scroll?.startMessage==='function'&&typeof scroll.refresh==='function'){
+                const start=scroll.startMessage, refresh=scroll.refresh;
+                const visible=new WeakMap();
+                const plain=text=>typeof text==='string'&&text.length>0&&text.length<=1600&&!/[\\<>\x00-\x09\x0b-\x1f\x7f]/u.test(text)&&text.split('\n').length<=12;
+                scroll.startMessage=function(...args){
+                    visible.delete(this);
+                    const game=window.$gameMessage;
+                    const text=enabled()&&game?.scrollMode?.()?game.allText():null;
+                    if(plain(text)){
+                        const localized=(typeof timedLookup==='function'&&fromPrepared(text,timedLookup))||cache.get(text);
+                        if(plain(localized)&&localized.split('\n').length===text.split('\n').length)
+                            visible.set(this,{text,localized});
+                        else if(!localized)queue(text,this);
+                    }
+                    return start.apply(this,args);
+                };
+                scroll.refresh=function(...args){
+                    const data=visible.get(this);
+                    if(!data||this._text!==data.text)return refresh.apply(this,args);
+                    // Leave the native _allTextHeight, speed, block and dismissal calculations on the original text.
+                    // Intercept only this refresh's draw call. Refuse any translation that will not fit its authored rows.
+                    const draw=this.drawTextEx;
+                    if(typeof draw!=='function'||typeof this.textWidth!=='function')return refresh.apply(this,args);
+                    const hadLocal=Object.prototype.hasOwnProperty.call(this,'drawTextEx');
+                    this.drawTextEx=function(input,x,y,width,...rest){
+                        if(input!==data.text)return draw.call(this,input,x,y,width,...rest);
+                        if(data.fits===undefined)data.fits=Number.isFinite(width)&&width>0&&
+                            data.localized.split('\n').every(row=>this.textWidth(row)<=width-8);
+                        return draw.call(this,data.fits?data.localized:input,x,y,width,...rest);
+                    };
+                    try{return refresh.apply(this,args);}
+                    finally{if(hadLocal)this.drawTextEx=draw;else delete this.drawTextEx;}
+                };
+            }
+        }
+        const stockTimed=(text,pane)=>{
             const game=window.$gameMessage;
-            if(typeof timedLookup!=='function'||(engine==='MV'&&(window.Imported?.YEP_MessageCore||typeof pane.convertNameBox==='function'))||!stockNoPause(text,engine)||
-                game.isChoice?.()||game.isNumberInput?.()||game.isItemChoice?.())return null;
-            return fromPrepared(text,timedLookup);
+            return !!text&&!(engine==='MV'&&(window.Imported?.YEP_MessageCore||typeof pane.convertNameBox==='function'))&&
+                stockNoPause(text,engine)&&!game.isChoice?.()&&!game.isNumberInput?.()&&!game.isItemChoice?.();
         };
+        const prepared=text=>typeof timedLookup==='function'?fromPrepared(text,timedLookup):null;
         proto.updateWait=function(...args){
             if(originalWait.apply(this,args))return true;
             if(!enabled()||this._textState||this.pause)return false;
             const text=current();
-            if(!text||preparedTiming(text,this))return false;
+            if(!text)return false;
+            if(stockTimed(text,this)){
+                // Learn cold lines off the critical path for a repeat; don't stop the game to infer one.
+                if(!cache.has(text)&&!prepared(text))queue(text,this);
+                return false;
+            }
             queue(text,this);
             return active.has(text) && now()-active.get(text)<Math.min(1000,Math.max(0,maxWaitMs)+(engine==='MV'&&/[\\<>]/.test(text)?450:0));
         };
         proto.startMessage=function(...args){
             const text=enabled()?current():null;
-            const timed=preparedTiming(text,this);
-            const translated=timed||(text&&cache.get(text));
+            const timed=stockTimed(text,this);
+            const translated=(timed&&prepared(text))||(text&&cache.get(text));
             if (!translated)return originalStart.apply(this,args);
             if(engine==='MV'){
                 const converter=this.convertEscapeCharacters;
                 const hadLocal=Object.prototype.hasOwnProperty.call(this,'convertEscapeCharacters');
-                let used=false;
+                let used=false, unlocalized=null;
                 if(typeof converter!=='function')return originalStart.apply(this,args);
                 this.convertEscapeCharacters=function(input,...rest){
-                    if(!used&&input===text){used=true;return converter.call(this,translated,...rest);}
+                    if(!used&&input===text){
+                        used=true;
+                        if(timed)unlocalized=converter.call(this,input,...rest);
+                        return converter.call(this,translated,...rest);
+                    }
                     return converter.call(this,input,...rest);
                 };
                 let result;
@@ -251,8 +319,9 @@
                     const converted=state.text;
                     const sameRows=!timed||text.split('\n').length===converted.split('\n').length;
                     const fitted=sameRows&&waitCodes(text,mvWait)===waitCodes(converted,mvConvertedWait)?fitMv(converted,this,state,!!timed):null;
-                    if(fitted){state.text=fitted;mvTranslated.set(state,{y:state.y,width:0});}
-                    else state.text=converter.call(this,text);
+                    const cadence=timed&&fitted&&typeof unlocalized==='string'?mvRunCadence(unlocalized,fitted):null;
+                    if(fitted&&(!timed||cadence)){state.text=fitted;mvTranslated.set(state,{y:state.y,width:0,cadence});}
+                    else state.text=unlocalized??converter.call(this,text);
                 }
                 return result;
             }
