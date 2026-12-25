@@ -1,7 +1,7 @@
 /* Local prototype only. No provider is bundled and no network request is made here. */
 ;(() => {
     'use strict';
-    const arabic = /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/u;
+    const arabic = /(?=\p{L})[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/u;
     const controls = /(\\(?:[A-Za-z]+(?:\[[^\]\r\n]{0,128}\])?|[^\r\n])|[\r\n\f\x1b])/u;
     const badOutput = /[\\\x00-\x1f\x7f\u202a-\u202e]/u;
     const isText = value => /\p{L}/u.test(value);
@@ -119,16 +119,25 @@
                 state.index+=text.length;
             };
         }
-        const cache=new Map(), active=new Map();
+        const cache=new Map(), active=new Map(), retryAfter=new Map();
         const queue = (text,pane) => {
             if(typeof text!=='string'||!text||text.length>1600||cache.has(text)||active.has(text)||active.size>=3)return;
+            const blockedUntil=retryAfter.get(text);
+            if(blockedUntil!==undefined&&now()<blockedUntil)return;
             const parts=engine==='MV'?mvParts(text,typeof pane.convertNameBox==='function'):null;
             if(engine==='MV'&&!parts)return;
             const started=now();
             active.set(text,started);
             Promise.resolve().then(()=>translateBlock(text,translate,parts)).catch(()=>null).then(value=>{
-                if (cache.size>=128)cache.delete(cache.keys().next().value);
-                cache.set(text,value);active.delete(text);
+                active.delete(text);
+                if(value){
+                    if(cache.size>=128)cache.delete(cache.keys().next().value);
+                    cache.set(text,value);retryAfter.delete(text);
+                }else{
+                    // Busy/timeout is not a translation. Briefly back off, then allow a later encounter.
+                    if(!retryAfter.has(text)&&retryAfter.size>=128)retryAfter.delete(retryAfter.keys().next().value);
+                    retryAfter.set(text,now()+3000);
+                }
             });
         };
         const current = () => {

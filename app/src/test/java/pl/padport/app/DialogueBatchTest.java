@@ -38,6 +38,21 @@ public class DialogueBatchTest {
         assertEquals(List.of(5,11,8,17),new ArrayList<>(DialogueBatch.nearbyMaps(obj,()->false)));
         assertTrue(DialogueBatch.nearbyMaps(obj,()->true).isEmpty());
     }
+    @Test public void englishWithArabicPunctuationIsNotAnAlreadyArabicLine(){
+        Set<String> phrases=new LinkedHashSet<>();
+        DialogueBatch.add("Wait at the gate؟",phrases);
+        DialogueBatch.add("نص موجود already Arabic",phrases);
+        assertEquals(Set.of("Wait at the gate؟"),phrases);
+        assertFalse(DialogueBatch.valid("Wait at the gate؟"));
+    }
+    @Test public void doesNotTranslateAuthorCommentsOrPluginCommands(){
+        JSONArray commands=new JSONArray().put(cmd(108,"Internal comment.")).put(cmd(408,"Continuation."))
+            .put(cmd(356,"Possible overlay label.")).put(cmd(105,"Scroll setting.")).put(cmd(405,"Scrolling text."))
+            .put(cmd(101,"")).put(cmd(401,"Visible dialogue."));
+        Set<String> phrases=new LinkedHashSet<>();
+        DialogueBatch.collect("data/CommonEvents.json", new JSONArray().put(row(commands)),true,phrases,()->false);
+        assertEquals(Set.of("Visible dialogue."),phrases);
+    }
     @Test public void checksOutputShapeAndStopsOnDemand(){
         assertTrue(DialogueBatch.valid("مرحبا"));assertFalse(DialogueBatch.valid("مرحبا\\n"));
         assertNotEquals(DialogueBatch.key("a"),DialogueBatch.key("b"));

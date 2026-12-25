@@ -3,8 +3,11 @@
     let seq=0, ready=false;
     let prepared=Object.keys(window.__PADPORT_CONFIG__?.preparedDisplay||{}).length>0;
     const pending=new Map();
+    // Native checks saved phrases before its single CPU worker. Leave a bounded slot
+    // for such a lookup while an unrelated, uncached line is still computing.
+    const MAX_PENDING=2;
     const request=text=>new Promise(resolve=>{
-        if(!ready||typeof text!=='string'||text.length>360||pending.size>0)return resolve(null);
+        if(!ready||typeof text!=='string'||text.length>360||pending.size>=MAX_PENDING)return resolve(null);
         const id=(++seq&0x3fffffff)||1;
         const wait=setTimeout(()=>{pending.delete(id);resolve(null);},2600);
         pending.set(id,{resolve,wait});

@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {test} from 'node:test';
 const hook=fs.readFileSync(new URL('../app/src/main/assets/dialogue-hook.js',import.meta.url),'utf8');
 const next=()=>new Promise(r=>setImmediate(r));
-function setup(raw,{engine='MV',plugin=false,width=490,height=120}={}){
+function setup(raw,{engine='MV',plugin=false,width=490,height=120,translate,now=()=>0,scroll=false}={}){
     const draw=[],waits=[],names=[],requests=[];
     class Window_Message {
         constructor(){this.contents={width,height,context:{direction:'inherit'},drawText:(s,x,y,w,h,align)=>draw.push({s,x,y,w,h,align,dir:this.contents.context.direction})};}
@@ -28,10 +28,10 @@ function setup(raw,{engine='MV',plugin=false,width=490,height=120}={}){
         }}
     }
     if(plugin)Window_Message.prototype.convertNameBox=function(){};
-    const ctx={Window_Message,__PADPORT_CONFIG__:{engine},$gameMessage:{hasText:()=>true,allText:()=>raw,scrollMode:()=>false},ImageManager:{faceWidth:144}};
+    const ctx={Window_Message,__PADPORT_CONFIG__:{engine},$gameMessage:{hasText:()=>true,allText:()=>raw,scrollMode:()=>scroll},ImageManager:{faceWidth:144}};
     ctx.window=ctx;vm.runInNewContext(hook,ctx);
     const translations={Thanks:'شكراً',', we should leave.':'علينا المغادرة.', 'Wait at the gate!':'انتظر عند البوابة!', 'Plain text.':'نص بسيط.'};
-    ctx.PadPortDialoguePrototype.install({now:()=>0,translate:async source=>{requests.push(source);return translations[source]??null;}});
+    ctx.PadPortDialoguePrototype.install({now,translate:async source=>{requests.push(source);return translate ? translate(source) : translations[source]??null;}});
     return {win:new Window_Message(),game:ctx.$gameMessage,draw,waits,names,requests};
 }
 const formatted='<WordWrap>\\n<\\N[3]>Thanks \\N[1], we should leave.\\.\\. \n<WordWrap>Wait at the gate!';
@@ -54,4 +54,34 @@ test('MV too narrow falls back to original conversion without drawing an overlay
 for(const engine of ['MV','MZ'])test(`${engine} plain text still renders Arabic and leaves the original queue unchanged`,async()=>{
     const f=setup('Plain text.',{engine});assert.equal(f.win.updateWait(),true);await next();f.win.startMessage();
     assert.equal(f.win._textState.text,'نص بسيط.');assert.equal(f.game.allText(),'Plain text.');
+});
+
+for(const engine of ['MV','MZ'])test(`${engine} a busy reply leaves native text but does not blacklist this line`,async()=>{
+    let clock=0,attempt=0;
+    const f=setup('Plain text.',{engine,now:()=>clock,translate:()=>++attempt===1?null:'نص بسيط.'});
+    assert.equal(f.win.updateWait(),true);await next();f.win.startMessage();
+    assert.equal(f.win._textState.text,'Plain text.');
+    f.win._textState=null;
+    assert.equal(f.win.updateWait(),false);assert.equal(attempt,1);
+    clock=4000;
+    assert.equal(f.win.updateWait(),true);await next();f.win.startMessage();
+    assert.equal(f.win._textState.text,'نص بسيط.');assert.equal(attempt,2);
+});
+test('a good translation that arrives late does not rewrite the current English box',async()=>{
+    let clock=0,finish;
+    const f=setup('Plain text.',{engine:'MZ',now:()=>clock,translate:()=>new Promise(r=>{finish=r;})});
+    assert.equal(f.win.updateWait(),true);await next();
+    clock=2000;assert.equal(f.win.updateWait(),false);f.win.startMessage();
+    finish('نص بسيط.');await next();
+    assert.equal(f.win._textState.text,'Plain text.');
+    f.win._textState=null;f.win.startMessage();assert.equal(f.win._textState.text,'نص بسيط.');
+});
+test('English with Arabic punctuation is sent for translation while already Arabic lines are preserved',async()=>{
+    const f=setup('Wait at the gate؟\nنص بسيط.',{translate:s=>s==='Wait at the gate؟'?'انتظر عند البوابة؟':null});
+    f.win.updateWait();await next();f.win.startMessage();
+    assert.deepEqual(f.requests,['Wait at the gate؟']);assert.equal(f.win._textState.text,'انتظر عند البوابة؟\nنص بسيط.');
+});
+test('stock scrolling content is not captured by the normal dialogue hook',async()=>{
+    const f=setup('Plain text.',{engine:'MZ',scroll:true});
+    assert.equal(f.win.updateWait(),false);await next();assert.deepEqual(f.requests,[]);
 });

@@ -15,7 +15,7 @@ final class DialogueBatch {
     private static final Pattern MV_ESC=Pattern.compile("<(?:WordWrap|BR|line break)>|\\\\N(?:[1-5]|C|R)?<(?:[^<>\\\\\\r\\n]+|\\\\[NVP]\\[\\d{1,4}\\])+>|\\\\[NVP]\\[\\d{1,4}\\]|\\\\[.!|^><]|\\r?\\n",Pattern.CASE_INSENSITIVE);
     private static final Pattern MV_INVALID=Pattern.compile("[\\x00-\\x09\\x0b-\\x0d\\x0e-\\x1f\\x7f]");
     private static final Pattern LATIN=Pattern.compile("[a-zA-Z]");
-    private static final Pattern ARABIC=Pattern.compile("[\\x{0600}-\\x{06ff}\\x{0750}-\\x{077f}\\x{08a0}-\\x{08ff}]");
+    private static final Pattern ARABIC=Pattern.compile("(?=\\p{L})[\\x{0600}-\\x{06ff}\\x{0750}-\\x{077f}\\x{08a0}-\\x{08ff}]");
     private static final Pattern BAD_OUTPUT=Pattern.compile("[\\\\\\x00-\\x1f\\x7f\\u202a-\\u202e]");
     static String key(String text){
         try {
