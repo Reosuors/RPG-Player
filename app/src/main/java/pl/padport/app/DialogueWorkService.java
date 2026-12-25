@@ -16,7 +16,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.widget.Toast;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONObject;
 
 /** User-started foreground work. Reads game files locally and writes only translation caches. */
@@ -25,7 +24,7 @@ public final class DialogueWorkService extends Service {
     private static final String CHANNEL="dialogue_work", PREFS="dialogue_work_state";
     private static final int NOTIFICATION=2941;
     private static final long LIMIT=4*60*60*1000L;
-    private static final AtomicInteger PLAYING=new AtomicInteger();
+    private static final DialogueWorkGate GATE=new DialogueWorkGate();
     record Status(String message,int progress,int total){}
     private static volatile Status status;
     private static volatile boolean running,library;
@@ -38,7 +37,7 @@ public final class DialogueWorkService extends Service {
 
     static boolean running(){return running;}
     static boolean libraryRunning(){return library;}
-    static void gameVisible(boolean visible){if(visible)PLAYING.incrementAndGet();else PLAYING.updateAndGet(count->Math.max(0,count-1));}
+    static void gameVisible(boolean visible){GATE.gameVisible(visible);}
     static Status status(Context c){
         Status live=status;if(live!=null)return live;
         var old=c.getSharedPreferences(PREFS,MODE_PRIVATE);
@@ -89,6 +88,8 @@ public final class DialogueWorkService extends Service {
         return START_NOT_STICKY;
     }
     private void run(boolean all,String single){
+        try{android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);}
+        catch(SecurityException ignored){/* The job still yields its inference while the game is visible. */}
         long deadline=SystemClock.elapsedRealtime()+LIMIT;
         java.util.function.BooleanSupplier stop=()->cancelled||SystemClock.elapsedRealtime()>=deadline;
         String outcome=getString(R.string.dialogue_download_failed);
@@ -98,7 +99,7 @@ public final class DialogueWorkService extends Service {
             DialogueModelPack model=new DialogueModelPack(this);
             if(!model.ready()){
                 long[] last={0};
-                model.install(stop,bytes->{
+                GATE.download(model,stop,bytes->{
                     long now=SystemClock.elapsedRealtime();if(now-last[0]<600&&bytes!=DialogueModelPack.SIZE)return;
                     last[0]=now;int progress=(int)(100*bytes/DialogueModelPack.SIZE);
                     publish(getString(R.string.dialogue_download_percent,progress),progress,100);
@@ -118,7 +119,7 @@ public final class DialogueWorkService extends Service {
                 while(!stop.getAsBoolean()){
                     if(!DialogueSettings.enabled(this,id)){limited++;break;}
                     boolean paused=false;
-                    while(PLAYING.get()>0&&!stop.getAsBoolean()){
+                    while(GATE.pausePreparation()&&!stop.getAsBoolean()){
                         if(!paused){publish(getString(R.string.dialogue_work_paused,ordinal,total),i,total);paused=true;}
                         Thread.sleep(700);
                     }
@@ -128,7 +129,7 @@ public final class DialogueWorkService extends Service {
                     DialogueWarmup.Result result=LocalDialogue.CPU.submit(()->{
                         long until=SystemClock.elapsedRealtime()+DialogueWarmup.LIMIT;
                         return DialogueWarmup.run(this,record,cache,2,()->{
-                            if(PLAYING.get()>0)yielded.set(true);
+                            if(GATE.pausePreparation())yielded.set(true);
                             return stop.getAsBoolean()||yielded.get()||SystemClock.elapsedRealtime()>=until;
                         },(done,count)->publish(getString(R.string.dialogue_work_game_detail,ordinal,total,done,count),done,count));
                     }).get();

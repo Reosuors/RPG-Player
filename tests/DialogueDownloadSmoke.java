@@ -56,7 +56,16 @@ public final class DialogueDownloadSmoke {
             Files.write(output.resolve("tokenizer.json.partial"),new byte[500]);
             Files.write(output.resolve("config.json.partial"),new byte[1311]); // complete but corrupt; must replace and verify
             DialogueModelPack pack=new DialogueModelPack(output.toFile(),url->new Fixture(url,models,requests,true,false));
-            List<Long> progress=new ArrayList<>();pack.install(()->false,progress::add);
+            DialogueWorkGate gate=new DialogueWorkGate();
+            List<Long> progress=new ArrayList<>();
+            long[] atPlay={-1};
+            gate.download(pack,()->false,bytes->{
+                progress.add(bytes);
+                if(atPlay[0]<0&&bytes>100000){gate.gameVisible(true);atPlay[0]=bytes;}
+            });
+            expect(atPlay[0]>0&&atPlay[0]<DialogueModelPack.SIZE&&gate.pausePreparation(),"game started while model download was incomplete");
+            expect(progress.get(progress.size()-1)>atPlay[0],"the real installer kept downloading while library inference was gated");
+            gate.gameVisible(false);expect(!gate.pausePreparation(),"library inference can resume after leaving gameplay");
             expect(pack.ready()&&pack.remaining()==0&&progress.get(progress.size()-1)==DialogueModelPack.SIZE,"completion");
             expect(requests.stream().anyMatch(x->x.startsWith(ENCODER+":")&&x.endsWith(":206")&&!x.contains(":0:")),"resume after interruption: "+requests);
             expect(requests.contains(DECODER+":13000:200"),"full-response fallback: "+requests);
@@ -71,7 +80,7 @@ public final class DialogueDownloadSmoke {
             try{fail.install(()->false,b->{});throw new AssertionError("expected server error");}catch(DialogueModelPack.DownloadFailure ex){expect(ex.problem==DialogueModelPack.Problem.SERVER,"server reason");}
             DialogueModelPack full=new DialogueModelPack(temp.resolve("nonexistent/data").toFile(),url->{throw new AssertionError("no network when storage preflight fails");});
             try{full.install(()->false,b->{});throw new AssertionError("expected storage error");}catch(DialogueModelPack.DownloadFailure ex){expect(ex.problem==DialogueModelPack.Problem.STORAGE,"storage reason");}
-            System.out.println("PASS: CDN, range resume, 200 restart, hash recovery, all six byte comparisons, barriers and error types");
+            System.out.println("PASS: CDN, range resume, 200 restart, hash recovery, all six byte comparisons, download through gameplay, barriers and error types");
         } finally {try(var walk=Files.walk(temp)){for(Path path:walk.sorted(Comparator.reverseOrder()).toList())Files.deleteIfExists(path);}}
     }
 }
