@@ -156,8 +156,8 @@ public class PlayerActivity extends LocalizedActivity {
         menuButton.setVisibility(View.VISIBLE);
         if(!touchingScreen)menuHandler.postDelayed(hideMenuButton,MENU_IDLE_MS);
     }
-    @Override protected void onResume(){super.onResume();foreground=true;if(controllers!=null)controllers.refresh();if(web!=null && menu==null)resumeGame();}
-    @Override protected void onPause(){foreground=false;if(stageHint!=null)stageHint.invalidate();pauseGame();super.onPause();}
+    @Override protected void onResume(){super.onResume();DialogueWorkService.gameVisible(true);foreground=true;if(controllers!=null)controllers.refresh();if(web!=null && menu==null)resumeGame();}
+    @Override protected void onPause(){if(dialogue!=null&&DialogueWorkService.libraryRunning())dialogue.yieldModel();DialogueWorkService.gameVisible(false);foreground=false;if(stageHint!=null)stageHint.invalidate();pauseGame();super.onPause();}
     @Override public void onWindowFocusChanged(boolean focus){
         super.onWindowFocusChanged(focus);
         if(!focus){inputSuspended=true;if(virtualControls!=null)virtualControls.suspend();if(controllers!=null)controllers.clear(true);js("PadPort.clearInput()");}

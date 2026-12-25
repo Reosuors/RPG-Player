@@ -327,12 +327,15 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        DialogueWorkService.gameVisible(true);
         foreground = true;
         if (controllers != null) controllers.refresh();
         if (menu == null) resumeGame();
     }
 
     @Override protected void onPause() {
+        if(dialogue!=null&&DialogueWorkService.libraryRunning())dialogue.yieldModel();
+        DialogueWorkService.gameVisible(false);
         foreground = false;
         if(stageHint!=null)stageHint.invalidate();
         pauseGame();

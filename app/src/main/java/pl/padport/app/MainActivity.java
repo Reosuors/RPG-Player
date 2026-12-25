@@ -38,9 +38,10 @@ public class MainActivity extends LocalizedActivity {
         if(!isTaskRoot()&&intent!=null&&Intent.ACTION_MAIN.equals(intent.getAction())&&intent.hasCategory(Intent.CATEGORY_LAUNCHER)){
             finish();return;
         }
-        if(state!=null){artworkGame=state.getString("artworkGame");tab=state.getInt("tab");settingsTab=state.getInt("settingsTab");}show();
+        if(state!=null){artworkGame=state.getString("artworkGame");tab=state.getInt("tab");settingsTab=state.getInt("settingsTab");}show();showWorkFrom(intent);
     }
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);showWorkFrom(intent);}
+    private void showWorkFrom(Intent intent){if(intent!=null&&"translate.status".equals(intent.getAction()))DialogueWorkUi.showProgress(this);}
     @Override protected void onResume(){
         super.onResume();
         if(recentOrderChanged){recentOrderChanged=false;show();}
@@ -59,6 +60,7 @@ public class MainActivity extends LocalizedActivity {
             if(sideSettings)shell.aside(settingsPanel());
         }else if(tab==LauncherShell.LIBRARY){
             heading(R.string.launcher_games,false);
+            if(!games.isEmpty())root.addView(Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
             grid(games,shell.available,false);
             if(games.isEmpty())root.addView(emptyLibrary());
         }else if(tab==LauncherShell.SETTINGS)root.addView(settingsPanel(),new LinearLayout.LayoutParams(-1,-2));
@@ -148,7 +150,11 @@ public class MainActivity extends LocalizedActivity {
             body.addView(VirtualControllerSettings.checkbox(this,ignored->{}));
             body.addView(VirtualControllerSettings.transparencyControl(this));
             body.addView(Ui.button(this,R.string.controllers_button,()->startActivity(new Intent(this,ControllerActivity.class))));
-        }else body.addView(Ui.button(this,R.string.dialogue_title,()->DialogueSettings.show(this,null,()->false,ignored->{},()->{})));
+        }else {
+            body.addView(Ui.button(this,R.string.dialogue_title,()->DialogueSettings.show(this,null,()->false,ignored->{},()->{})));
+            body.addView(Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
+            body.addView(Ui.button(this,R.string.dialogue_work_progress,()->DialogueWorkUi.showProgress(this)));
+        }
         return panel;
     }
     private void about(){
@@ -181,7 +187,7 @@ public class MainActivity extends LocalizedActivity {
     }
     private void launchGame(JSONObject game,Class<?> player){
         if(preparing)return;
-        if(DialogueWarmup.shouldRun(this,game)){
+        if(!DialogueWorkService.libraryRunning()&&DialogueWarmup.shouldRun(this,game)){
             preparing=true;DialogueWarmup.start(this,game,()->{preparing=false;openGame(game,player);});return;
         }
         openGame(game,player);
@@ -323,18 +329,33 @@ public class MainActivity extends LocalizedActivity {
             var hit=candidates.get(i);
             labels[i]=getString(R.string.batch_row,hit.title(),hit.engine(),hit.label());selected[i]=true;
         }
-        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(R.string.batch_title)
-            .setMultiChoiceItems(labels,selected,(d,n,on)->{
-                selected[n]=on;boolean any=false;for(boolean item:selected)any|=item;
-                ((AlertDialog)d).getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(any);
-            }).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.batch_add,(d,n)->{
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.batch_title)
+            .setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.batch_add,(d,n)->{
                 var chosen=new ArrayList<GameCollection.Hit>();for(int i=0;i<selected.length;i++)if(selected[i])chosen.add(candidates.get(i));
                 addBatch(uri,chosen);
-            });
-        if(!notes.isEmpty()){
-            LinearLayout box=Ui.column(this);box.addView(Ui.text(this,String.join("\n",notes),13,Ui.MUTED));dialog.setView(Ui.dialogContent(this,box));
+            }).create();
+        ListView list=new ListView(this);
+        list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
+        list.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        list.setPadding(dp(10),0,dp(10),0);
+        final int offset=notes.isEmpty()?0:1;
+        if(offset!=0){
+            TextView summary=Ui.text(this,String.join("\n",notes),13,Ui.MUTED);
+            summary.setPadding(dp(8),dp(8),dp(8),dp(8));list.addHeaderView(summary,null,false);
         }
-        dialog.show();
+        list.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_multiple_choice,labels));
+        for(int i=0;i<selected.length;i++)list.setItemChecked(i+offset,true);
+        list.setOnItemClickListener((parent,row,pos,id)->{
+            int n=pos-offset;if(n<0||n>=selected.length)return;
+            selected[n]=list.isItemChecked(pos);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(list.getCheckedItemCount()>0);
+        });
+        // Give only the list a height. It scrolls independently of the dialog's action row.
+        FrameLayout body=new FrameLayout(this);
+        int available=getResources().getDisplayMetrics().heightPixels;
+        int rowBudget=candidates.size()>=10?dp(540):dp(64*candidates.size()+(offset==0?0:86));
+        body.addView(list,new FrameLayout.LayoutParams(-1,Math.max(dp(72),Math.min(rowBudget,available*44/100))));
+        dialog.setView(body);dialog.show();
     }
     private void addBatch(Uri uri,List<GameCollection.Hit> choices){
         if(scanning||choices.isEmpty())return;

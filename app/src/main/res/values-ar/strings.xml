@@ -293,4 +293,19 @@
     <string name="save_pick_confirm">تم العثور على %1$d ملف حفظ متوافق ورفض %2$d. يتم النسخ إلى الخانات الفارغة فقط، وملفاتك الأصلية ما بتتغير. اللعبة رح ترجع لشاشة البداية.</string>
     <string name="save_pick_no_match">ما لقينا ملفات حفظ متوافقة (تم رفض %1$d). اختار مجلد حفظ نفس اللعبة، أو اختار ملفات الخانات وملف الفهرس العام مع بعض إذا كان موجوداً.</string>
     <string name="save_pick_confirm_native">تم العثور على %1$d ملف حفظ متوافق ورفض %2$d. يتم النسخ إلى الخانات الفارغة فقط دون تغيير ملفاتك الأصلية. استورد من نفس اللعبة فقط، وقد تحتاج لفتح شاشة التحميل من جديد.</string>
+    <string name="dialogue_work_library">جهّز ترجمة المكتبة</string>
+    <string name="dialogue_work_progress">حالة تجهيز الترجمة</string>
+    <string name="dialogue_work_start">ابدأ بالخلفية</string>
+    <string name="dialogue_work_stop">أوقف التجهيز</string>
+    <string name="dialogue_work_confirm">شغّل الترجمة العربية وجهّز الحوارات المدعومة في %1$d لعبة MV/MZ. سيتم تجاوز %2$d من باقي عناصر المكتبة. يمكنك ترك التطبيق؛ التجهيز يستهلك البطارية ولا يغيّر ملفات الألعاب أو الحفظ. قد تحتاج بعض الحوارات إلى الترجمة أثناء اللعب.</string>
+    <string name="dialogue_work_none">لا توجد ألعاب MV أو MZ مدعومة في المكتبة حالياً.</string>
+    <string name="dialogue_work_idle">لا يوجد تجهيز للترجمة قيد التشغيل.</string>
+    <string name="dialogue_work_starting">جارٍ بدء تجهيز الترجمة…</string>
+    <string name="dialogue_work_interrupted">توقّف التجهيز. ابدأ من جديد لمتابعة التحميل واستخدام الترجمات المحفوظة.</string>
+    <string name="dialogue_work_cancelled">تم إيقاف التجهيز. الملفات المنزّلة والترجمات المحفوظة ما زالت موجودة.</string>
+    <string name="dialogue_work_unavailable">تعذّر بدء التجهيز في الخلفية. افتح التطبيق وحاول مجدداً.</string>
+    <string name="dialogue_work_paused">التجهيز متوقف مؤقتاً أثناء اللعب. سيُستأنف من اللعبة %1$d من %2$d.</string>
+    <string name="dialogue_work_game">جارٍ تجهيز اللعبة %1$d من %2$d…</string>
+    <string name="dialogue_work_game_detail">اللعبة %1$d من %2$d: تم فحص %3$d من %4$d مقطعاً مدعوماً</string>
+    <string name="dialogue_work_finished">تم التجهيز: %1$d لعبة. تجهيز جزئي أو غير جاهز: %2$d. تم تجاوز %3$d عنصر غير مدعوم.</string>
 </resources>

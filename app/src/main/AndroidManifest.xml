@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- RPG Maker XP/VX/VX Ace scripts may call Android.vibrate (mkxp-z). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
@@ -11,6 +15,7 @@
         android:theme="@style/AppTheme" android:allowBackup="false"
         android:supportsRtl="true"
         android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
+        <service android:name=".DialogueWorkService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".PlayerActivity" android:exported="false"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"

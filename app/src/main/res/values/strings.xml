@@ -294,4 +294,19 @@
     <string name="save_pick_confirm">%1$d compatible save(s) found; %2$d rejected. Only unoccupied slots will be copied. The source files are unchanged. The current game will restart to its title screen.</string>
     <string name="save_pick_no_match">No compatible saves found (%1$d rejected). Pick the save folder for this game, or select its slot files and global index together if present.</string>
     <string name="save_pick_confirm_native">%1$d compatible save(s) found; %2$d rejected. Only empty slots will be copied and source files will not change. Import only from this same game. You may need to reopen the load screen.</string>
+    <string name="dialogue_work_library">Prepare library translation</string>
+    <string name="dialogue_work_progress">Translation preparation status</string>
+    <string name="dialogue_work_start">Start in background</string>
+    <string name="dialogue_work_stop">Stop preparation</string>
+    <string name="dialogue_work_confirm">Turn on Arabic translation and prepare supported dialogue for %1$d MV/MZ games. %2$d other library entries will be skipped. You can leave the app; preparation uses battery and does not change game files or saves. Some lines may still need live translation.</string>
+    <string name="dialogue_work_none">There are no supported MV or MZ games in this library yet.</string>
+    <string name="dialogue_work_idle">No translation preparation is running.</string>
+    <string name="dialogue_work_starting">Starting translation preparation…</string>
+    <string name="dialogue_work_interrupted">Preparation was interrupted. Start again to reuse saved downloads and translations.</string>
+    <string name="dialogue_work_cancelled">Preparation stopped. Downloaded files and cached translations were kept.</string>
+    <string name="dialogue_work_unavailable">Android could not start background preparation. Open the app and try again.</string>
+    <string name="dialogue_work_paused">Paused while you play. Will resume at game %1$d of %2$d.</string>
+    <string name="dialogue_work_game">Preparing game %1$d of %2$d…</string>
+    <string name="dialogue_work_game_detail">Game %1$d of %2$d: checked %3$d of %4$d supported segments</string>
+    <string name="dialogue_work_finished">Prepared: %1$d games. Partial or not ready: %2$d. Unsupported entries skipped: %3$d.</string>
 </resources>

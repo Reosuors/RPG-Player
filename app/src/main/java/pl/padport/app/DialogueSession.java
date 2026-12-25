@@ -2,6 +2,7 @@ package pl.padport.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.widget.Toast;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -13,6 +14,7 @@ final class DialogueSession {
     private final LocalDialogue runtime;
     private final Consumer<String> outputState;
     private volatile String latest="off";
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferences;
     DialogueSession(Activity a,String game,Consumer<String> sendState,BiConsumer<Integer,String> sendResult){
         this.activity=a;this.game=game;this.outputState=sendState;
         runtime=new LocalDialogue(a,game,new DialogueModelPack(a),s->{
@@ -24,8 +26,12 @@ final class DialogueSession {
                     .setMessage(value.trim().isEmpty()?activity.getString(R.string.dialogue_failed):value).setPositiveButton(R.string.ok,null).show();
             }else sendResult.accept(id,value);
         });
+        preferences=(prefs,key)->{if(game.equals(key)||DialogueSettings.MODEL_UPDATED.equals(key))activity.runOnUiThread(()->{
+            if(!activity.isFinishing()&&!activity.isDestroyed())apply(DialogueSettings.enabled(activity,game));
+        });};
+        DialogueSettings.prefs(activity).registerOnSharedPreferenceChangeListener(preferences);
     }
-    void open(){DialogueSettings.show(activity,game,runtime::ready,this::apply,()->runtime.request(SAMPLE_ID,"We should leave before sunrise."));}
+    void open(){DialogueSettings.show(activity,game,runtime::ready,ignored->{},()->runtime.request(SAMPLE_ID,"We should leave before sunrise."));}
     void sync(){outputState.accept(latest);}
     void initial(){apply(DialogueSettings.enabled(activity,game));}
     void apply(boolean enabled){
@@ -35,5 +41,6 @@ final class DialogueSession {
         if(id<1||id>0x40000000||text==null||text.length()>360||text.trim().isEmpty())return;
         runtime.request(id,text);
     }
-    void stop(){runtime.stop();latest="off";}
+    void yieldModel(){runtime.yieldModel();}
+    void stop(){DialogueSettings.prefs(activity).unregisterOnSharedPreferenceChangeListener(preferences);runtime.stop();latest="off";}
 }

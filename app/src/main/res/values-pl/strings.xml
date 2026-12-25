@@ -293,4 +293,19 @@
     <string name="save_pick_confirm">Pasujące zapisy: %1$d. Odrzucone: %2$d. Import użyje tylko wolnych miejsc. Pliki źródłowe nie zostaną zmienione. Gra wróci do ekranu tytułowego.</string>
     <string name="save_pick_no_match">Brak pasujących zapisów (odrzucone: %1$d). Wybierz katalog zapisów tej gry lub wybierz pliki zapisów razem z indeksem globalnym, jeśli jest dostępny.</string>
     <string name="save_pick_confirm_native">Pasujące zapisy: %1$d. Odrzucone: %2$d. Tylko wolne miejsca; pliki źródłowe bez zmian. Importuj zapisy z tej samej gry. Może być konieczne ponowne otwarcie ekranu wczytywania.</string>
+    <string name="dialogue_work_library">Przygotuj tłumaczenie biblioteki</string>
+    <string name="dialogue_work_progress">Stan przygotowania tłumaczenia</string>
+    <string name="dialogue_work_start">Rozpocznij w tle</string>
+    <string name="dialogue_work_stop">Zatrzymaj przygotowanie</string>
+    <string name="dialogue_work_confirm">Włącz tłumaczenie arabskie i przygotuj obsługiwane dialogi w %1$d grach MV/MZ. Pominięte wpisy: %2$d. Możesz opuścić aplikację. Przygotowanie zużywa baterię i nie zmienia plików gier ani zapisów.</string>
+    <string name="dialogue_work_none">W bibliotece nie ma jeszcze obsługiwanych gier MV ani MZ.</string>
+    <string name="dialogue_work_idle">Nie trwa przygotowanie tłumaczenia.</string>
+    <string name="dialogue_work_starting">Rozpoczynanie przygotowania tłumaczenia…</string>
+    <string name="dialogue_work_interrupted">Przygotowanie przerwane. Uruchom je ponownie, aby użyć pobranych danych i zapisanych tłumaczeń.</string>
+    <string name="dialogue_work_cancelled">Przygotowanie zatrzymane. Zachowano pobrane pliki i zapisane tłumaczenia.</string>
+    <string name="dialogue_work_unavailable">Android nie mógł rozpocząć przygotowania w tle. Otwórz aplikację i spróbuj ponownie.</string>
+    <string name="dialogue_work_paused">Wstrzymano na czas gry. Wznowienie od gry %1$d z %2$d.</string>
+    <string name="dialogue_work_game">Przygotowywanie gry %1$d z %2$d…</string>
+    <string name="dialogue_work_game_detail">Gra %1$d z %2$d: sprawdzono %3$d z %4$d obsługiwanych fragmentów</string>
+    <string name="dialogue_work_finished">Przygotowane gry: %1$d. Częściowo gotowe lub niegotowe: %2$d. Pominięte nieobsługiwane wpisy: %3$d.</string>
 </resources>

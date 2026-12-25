@@ -66,6 +66,7 @@ final class LocalDialogue {
         DialogueCache.IO.execute(cache::flushIfLoaded);
         CPU.execute(this::closeOnWorker);
     }
+    void yieldModel(){CPU.execute(this::closeOnWorker);}
     private void closeOnWorker(){
         if(inference!=null){try{inference.close();}catch(Exception ignored){}finally{inference=null;}}
     }
