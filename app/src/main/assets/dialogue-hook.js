@@ -48,9 +48,10 @@
         return parts;
     }
     function waitCodes(raw, rx){return Array.from(raw.matchAll(rx),m=>m[1]).join('');}
-    function fitMv(text, win, state) {
+    function fitMv(text, win, state, preserveRows=false) {
         const width=win.contents?.width-(state.left||0)-8;
-        const rows=Math.floor(win.contents?.height/win.lineHeight?.());
+        const rowHeight=preserveRows?Math.max(win.lineHeight?.(),state.height):win.lineHeight?.();
+        const rows=Math.floor(win.contents?.height/rowHeight);
         if(!(width>0&&rows>0&&rows<=16)||typeof win.textWidth!=='function'||typeof win.contents?.drawText!=='function')return null;
         const chunks=text.split(/(\x1b[.!|^><]|\n)/u);
         if(chunks.some((s,i)=>!(i%2)&&/[\x00-\x1f\x7f<>\\]/.test(s)))return null;
@@ -58,6 +59,11 @@
         for(const part of chunks){
             if(part==='\n'){lineWidth=0;numRows++;out+=part;continue;}
             if(part.startsWith('\x1b')){out+=part;continue;}
+            if(preserveRows){
+                lineWidth+=win.textWidth(part);
+                if(!Number.isFinite(lineWidth)||lineWidth>width)return null;
+                out+=part;continue;
+            }
             for(const word of part.match(/\s+|[^\s]+/gu)||[]){
                 const next=win.textWidth(word);
                 if(!Number.isFinite(next)||next>width)return null;
@@ -72,12 +78,13 @@
     const mzConvertedFormatting=/\x1b(?:C\[\d{1,3}\]|[.!|^><])/gi;
     // The injected local cache contains only bounded stock timed phrases for this game.
     // Only classify a normal stock message with an explicit final no-pause code.
-    function stockNoPauseMZ(raw) {
+    function stockNoPause(raw,engine) {
         if(typeof raw!=='string'||raw.length>1600||/[\x00-\x09\x0b-\x1f\x7f]/.test(raw))return false;
         if(!/(^|[^\\])\\\^\s*$/u.test(raw)||/\\!/.test(raw))return false;
-        return !raw.replace(mzFormatting,'').replace(mzNames,'').includes('\\');
+        const visible=raw.replace(engine==='MV'?mvWait:mzFormatting,'').replace(mzNames,'');
+        return !visible.includes('\\')&&(engine!=='MV'||!/[<>]/.test(visible));
     }
-    function fromPreparedMZ(raw, lookup) {
+    function fromPrepared(raw, lookup) {
         const tokens=raw.split(controls);
         if(tokens.length>33)return null;
         let changed=false;
@@ -208,23 +215,23 @@
             const game=window.$gameMessage;
             return game?.hasText?.() && !game.scrollMode?.() ? game.allText() : null;
         };
-        const preparedTiming=text=>{
+        const preparedTiming=(text,pane)=>{
             const game=window.$gameMessage;
-            if(engine!=='MZ'||typeof timedLookup!=='function'||!stockNoPauseMZ(text)||
+            if(typeof timedLookup!=='function'||(engine==='MV'&&(window.Imported?.YEP_MessageCore||typeof pane.convertNameBox==='function'))||!stockNoPause(text,engine)||
                 game.isChoice?.()||game.isNumberInput?.()||game.isItemChoice?.())return null;
-            return fromPreparedMZ(text,timedLookup);
+            return fromPrepared(text,timedLookup);
         };
         proto.updateWait=function(...args){
             if(originalWait.apply(this,args))return true;
             if(!enabled()||this._textState||this.pause)return false;
             const text=current();
-            if(!text||preparedTiming(text))return false;
+            if(!text||preparedTiming(text,this))return false;
             queue(text,this);
             return active.has(text) && now()-active.get(text)<Math.min(1000,Math.max(0,maxWaitMs)+(engine==='MV'&&/[\\<>]/.test(text)?450:0));
         };
         proto.startMessage=function(...args){
             const text=enabled()?current():null;
-            const timed=preparedTiming(text);
+            const timed=preparedTiming(text,this);
             const translated=timed||(text&&cache.get(text));
             if (!translated)return originalStart.apply(this,args);
             if(engine==='MV'){
@@ -242,7 +249,8 @@
                 const state=this._textState;
                 if(used&&state?.index===0&&typeof state.text==='string'){
                     const converted=state.text;
-                    const fitted=waitCodes(text,mvWait)===waitCodes(converted,mvConvertedWait)?fitMv(converted,this,state):null;
+                    const sameRows=!timed||text.split('\n').length===converted.split('\n').length;
+                    const fitted=sameRows&&waitCodes(text,mvWait)===waitCodes(converted,mvConvertedWait)?fitMv(converted,this,state,!!timed):null;
                     if(fitted){state.text=fitted;mvTranslated.set(state,{y:state.y,width:0});}
                     else state.text=converter.call(this,text);
                 }

@@ -63,7 +63,7 @@ final class DialogueWarmup {
         boolean indexed=false;
         try{
             Set<String> paths=new LinkedHashSet<>(), timed=new LinkedHashSet<>();
-            Object firstData=null;String first="";
+            Object firstData=null;String first="";boolean mv="MV".equals(source.engine);
             try{
                 Object sys=json(source,"data/System.json",LEGACY_FILE_BYTES);
                 int map=sys instanceof JSONObject?((JSONObject)sys).optInt("startMapId"):0;
@@ -81,7 +81,7 @@ final class DialogueWarmup {
             }
             for(String path:paths){
                 if(stop.getAsBoolean()||timed.size()>=DialogueBatch.MAX_TIMED)break;
-                try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path,LEGACY_FILE_BYTES),false,new LinkedHashSet<>(),null,timed,stop);}
+                try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path,LEGACY_FILE_BYTES),mv,new LinkedHashSet<>(),null,timed,stop);}
                 catch(IOException|JSONException ignored){}
             }
             for(String phrase:timed){String saved=cache.get(phrase);if(saved!=null)cache.timed(phrase,saved);}
@@ -186,7 +186,7 @@ final class DialogueWarmup {
                         }
                     }
                 }finally{if(setup!=null)setup.close();}
-                if(!mv&&!stop.getAsBoolean())cache.endTimedIndex(true);
+                if(!stop.getAsBoolean())cache.endTimedIndex(true);
             }catch(Exception|LinkageError|OutOfMemoryError ignored){
                 // Loading the game still works with its original dialogue and completed cached lines.
             }finally{

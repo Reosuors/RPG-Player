@@ -53,7 +53,7 @@ public class DialogueBatchTest {
         DialogueBatch.collect("data/CommonEvents.json", new JSONArray().put(row(commands)),true,phrases,()->false);
         assertEquals(Set.of("Visible dialogue."),phrases);
     }
-    @Test public void mzPreparedIndexOnlyEnrollsBoundedStockAutomaticMessages(){
+    @Test public void preparedIndexOnlyEnrollsBoundedStockAutomaticMessages(){
         JSONArray commands=new JSONArray().put(cmd(101,"")).put(cmd(401,"\\N[2] Reached the station.\\.")).put(cmd(401,"Wait here.\\|\\^ "))
             .put(cmd(101,"")).put(cmd(401,"Regular message."))
             .put(cmd(101,"")).put(cmd(401,"Escaped ending.\\\\^"))
@@ -69,12 +69,23 @@ public class DialogueBatchTest {
         assertEquals(List.of("Reached the station.","Wait here."),new ArrayList<>(timed));
         assertTrue(ordinary.contains("Regular message."));
         DialogueBatch.collect("data/CommonEvents.json",data,true,new LinkedHashSet<>(),null,timed=new LinkedHashSet<>(),()->false);
-        assertTrue(timed.isEmpty());
+        assertEquals(List.of("Reached the station.","Wait here."),new ArrayList<>(timed));
+        timed.clear();
         commands=new JSONArray();
         for(int i=0;i<120;i++)commands.put(cmd(101,"")).put(cmd(401,"Line "+i+".\\^"));
         DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(commands)),false,new LinkedHashSet<>(),null,timed,()->false);
         assertEquals(DialogueBatch.MAX_TIMED,timed.size());
         assertFalse(timed.contains("Line 99."));
+    }
+    @Test public void mvPreparedIndexIgnoresPluginMarkupColorAndVariableReferences(){
+        JSONArray commands=new JSONArray().put(cmd(101,"")).put(cmd(401,"<WordWrap>A plugin box.\\^"))
+            .put(cmd(101,"")).put(cmd(401,"\\n<Actor>A namebox.\\^"))
+            .put(cmd(101,"")).put(cmd(401,"\\C[4]Colored text.\\^"))
+            .put(cmd(101,"")).put(cmd(401,"Variable \\V[5]value.\\^"))
+            .put(cmd(101,"")).put(cmd(401,"\\>Native fast text.\\<\\^"));
+        Set<String> timed=new LinkedHashSet<>();
+        DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(commands)),true,new LinkedHashSet<>(),null,timed,()->false);
+        assertEquals(Set.of("Native fast text."),timed);
     }
     @Test public void checksOutputShapeAndStopsOnDemand(){
         assertTrue(DialogueBatch.valid("مرحبا"));assertFalse(DialogueBatch.valid("مرحبا\\n"));
