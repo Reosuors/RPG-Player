@@ -126,15 +126,8 @@ final class GameSource {
         String original=caseIndex.get(name.toLowerCase(Locale.ROOT));
         return original==null || original.isEmpty()?null:entries.get(original);
     }
-    Entry entry(String relative) {
-        String path=prefix+AssetPaths.normalize(relative);
-        Entry result=find(path);
-        return result!=null?result:find(AssetPaths.audioFallback(path));
-    }
-    String mimePath(String relative) {
-        String path=prefix+AssetPaths.normalize(relative);
-        return find(path)!=null?path:AssetPaths.audioFallback(path);
-    }
+    Entry entry(String relative) {return find(mimePath(relative));}
+    String mimePath(String relative) {return AssetPaths.pick(relative,prefix,path->find(path)!=null);}
     InputStream open(String relative) throws IOException {
         Entry entry=entry(relative);
         if(entry==null) throw new FileNotFoundException(relative);

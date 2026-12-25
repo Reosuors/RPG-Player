@@ -13,7 +13,7 @@ import java.util.function.Consumer;
 /**
  * Loopback HTTP server for engines without request interception (GeckoView).
  * Serves the read-only SAF game folder exactly like {@link GameWebClient}:
- * case-insensitive names, MV/MZ audio fallback, byte ranges, injected bridge.
+ * case-insensitive names, MV/MZ audio and movie fallback, byte ranges, injected bridge.
  *
  * Only 127.0.0.1 is bound. Every URL carries a random per-session token, so other
  * apps on the device cannot read the game or talk to the bridge. The port is

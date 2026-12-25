@@ -122,6 +122,7 @@ final class GameWebClient extends WebViewClient {
     }
     static String mime(String name) {
         name=name.toLowerCase(Locale.ROOT);
+        String movie=AssetPaths.movieMime(name);if(movie!=null)return movie;
         if(name.endsWith(".wasm"))return "application/wasm";
         if(name.endsWith(".js"))return "application/javascript";
         if(name.endsWith(".json"))return "application/json";

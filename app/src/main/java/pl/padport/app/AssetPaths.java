@@ -22,6 +22,28 @@ public final class AssetPaths {
         if(path.endsWith(".rpgmvm")) return path.substring(0,path.length()-7)+".rpgmvo";
         return path;
     }
+    /** Only RPG Maker movie pairs in the same directory, never an arbitrary media search. */
+    static String movieFallback(String path) {
+        String lower=path.toLowerCase(java.util.Locale.ROOT);
+        if(!lower.startsWith("movies/"))return path;
+        if(lower.endsWith(".mp4"))return path.substring(0,path.length()-4)+".webm";
+        if(lower.endsWith(".webm"))return path.substring(0,path.length()-5)+".mp4";
+        return path;
+    }
+    static String fallback(String path){
+        String movie=movieFallback(path);
+        return movie.equals(path)?audioFallback(path):movie;
+    }
+    static String pick(String relative,String prefix,java.util.function.Predicate<String> exists){
+        String normalized=normalize(relative), primary=prefix+normalized;
+        return exists.test(primary)?primary:prefix+fallback(normalized);
+    }
+    static String movieMime(String name){
+        String lower=name.toLowerCase(java.util.Locale.ROOT);
+        if(lower.endsWith(".webm"))return "video/webm";
+        if(lower.endsWith(".mp4"))return "video/mp4";
+        return null;
+    }
     /** Inclusive byte range. Illegal/multi ranges return null and become HTTP 416. */
     public static long[] range(String header,long size) {
         if(header==null) return new long[]{0,size-1};
