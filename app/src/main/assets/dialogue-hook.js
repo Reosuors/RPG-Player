@@ -70,6 +70,16 @@
         const face=window.$gameMessage.faceName?.() ? (window.ImageManager?.faceWidth ?? 144)+24 : 0;
         return {width:(win.innerWidth ?? win.contents.width)-16-face, rows:Math.floor(win.contents.height/win.lineHeight())};
     }
+    function wrapPlainLine(line, win, width) {
+        let row='';
+        const rows=[];
+        for(const word of line.trim().split(/\s+/u)){
+            if(win.textWidth(word)>width)return null;
+            const next=row?row+' '+word:word;
+            if(row&&win.textWidth(next)>width){rows.push(row);row=word;}else row=next;
+        }
+        return [...rows,row];
+    }
     function mzFitsResolvedNames(state, win, raw) {
         if(!win.contents||typeof win.textWidth!=='function'||typeof win.lineHeight!=='function' ||
             typeof state?.text!=='string'||state.text.length>3200)return false;
@@ -79,33 +89,41 @@
         if(expected!==actual)return false;
         const {width,rows}=mzRoom(win), lines=state.text.split('\n');
         if(!(width>0&&rows>0)||lines.length>rows)return false;
-        return lines.every(line=>{
+        const wrapped=[];
+        for(const line of lines){
             const measured=line.replace(mzConvertedFormatting,'');
-            return !/[\\\x00-\x1f\x7f]/.test(measured)&&win.textWidth(measured)<=width;
-        });
+            if(/[\\\x00-\x1f\x7f]/.test(measured))return false;
+            if(win.textWidth(measured)<=width)wrapped.push(line);
+            else{
+                // Reflow only an unstyled, not-yet-drawn RTL state. Never reflow pauses or a timed box.
+                if(expected||!state.rtl||state.index!==0)return false;
+                const more=wrapPlainLine(line,win,width);
+                if(!more)return false;
+                wrapped.push(...more);
+            }
+            if(wrapped.length>rows)return false;
+        }
+        if(wrapped.length!==lines.length)state.text=wrapped.join('\n');
+        return true;
     }
     function fit(text, win, engine) {
         if (!win.contents || typeof win.textWidth !== 'function' || typeof win.lineHeight !== 'function') return text;
         const {width,rows}=mzRoom(win);
         if (!(width > 0 && rows > 0)) return null;
         const result = [];
+        const reflowNames=text.search(mzNames)>=0&&text.search(mzFormatting)<0;
         for (const line of text.split('\n')) {
-            // Control escapes may change font size, color or add an icon. Do not move them or guess at width.
+            // Preserve renderer controls in place and defer name measurement until native conversion.
             if (line.includes('\\')) {
                 if(engine==='MV')return null;
                 const visible=line.replace(mzFormatting,'').replace(mzNames,'');
-                if(visible.includes('\\')||win.textWidth(visible)>width)return null;
+                if(visible.includes('\\')||(!reflowNames&&win.textWidth(visible)>width))return null;
                 result.push(line);
                 continue;
             }
-            let row = '';
-            for (const word of line.trim().split(/\s+/u)) {
-                if (win.textWidth(word) > width) return null;
-                const next = row ? row+' '+word : word;
-                if (row && win.textWidth(next) > width) {result.push(row);row=word;}
-                else row=next;
-            }
-            result.push(row);
+            const wrapped=wrapPlainLine(line,win,width);
+            if(!wrapped)return null;
+            result.push(...wrapped);
         }
         return result.length<=rows ? result.join('\n') : null;
     }
