@@ -5,28 +5,32 @@
     const controls = /(\\(?:[A-Za-z]+(?:\[[^\]\r\n]{0,128}\])?|[^\r\n])|[\r\n\f\x1b])/u;
     const badOutput = /[\\\x00-\x1f\x7f\u202a-\u202e]/u;
     const isText = value => /\p{L}/u.test(value);
+    const isProse=(part,index)=>index%2===0&&isText(part)&&!arabic.test(part);
+    const separate=s=>/^(\s*)(.*?)(\s*)$/us.exec(s);
+    function renderedSegment(tokens,i,match,result,strict) {
+        if(typeof result!=='string'||result.length>1000||!arabic.test(result)||badOutput.test(result)||(strict&&/[<>]/.test(result)))return null;
+        const rendered=result.trim();
+        // Native name lookups are kept separate if the model drops adjacent punctuation.
+        const isReference=s=>typeof s==='string'&&(strict?/^\\[NVP]\[/i:/^\\[NP]\[/i).test(s);
+        const left=match[1]||(isReference(tokens[i-1])&&/^\p{L}/u.test(rendered)?' ':'');
+        const right=match[3]||(isReference(tokens[i+1])&&/\p{L}$/u.test(rendered)?' ':'');
+        return left+rendered+right;
+    }
     async function translateBlock(original, translate, split=null) {
-        if (typeof original !== 'string' || !original.length || original.length > 1600 || original.includes('\x1b')) return null;
-        const tokens = split||original.split(controls);
-        if (tokens.length > 33) return null;
-        let changed = false;
-        const output = [];
-        for (let i = 0; i < tokens.length; ++i) {
-            const part = tokens[i];
-            if (i % 2 || !isText(part) || arabic.test(part)) {output.push(part);continue;}
-            const match = /^(\s*)(.*?)(\s*)$/us.exec(part);
-            const result = await translate(match[2]);
-            if (typeof result !== 'string' || result.length > 1000 || !arabic.test(result) || badOutput.test(result) || (split && /[<>]/.test(result))) return null;
-            const rendered=result.trim();
-            // A model may drop punctuation immediately after a protected actor/name lookup.
-            // Keep the resolved name separate from neighboring Arabic words in that case.
-            const isReference=s=>typeof s==='string'&&(split?/^\\[NVP]\[/i:/^\\[NP]\[/i).test(s);
-            const left=match[1]||(isReference(tokens[i-1])&&/^\p{L}/u.test(rendered)?' ':'');
-            const right=match[3]||(isReference(tokens[i+1])&&/\p{L}$/u.test(rendered)?' ':'');
-            output.push(left+rendered+right);
-            changed = true;
+        if(typeof original!=='string'||!original.length||original.length>1600||original.includes('\x1b'))return null;
+        const tokens=split||original.split(controls);
+        if(tokens.length>33)return null;
+        let changed=false;
+        const output=[];
+        for(let i=0;i<tokens.length;i++){
+            const part=tokens[i];
+            if(!isProse(part,i)){output.push(part);continue;}
+            const match=separate(part);
+            const rendered=renderedSegment(tokens,i,match,await translate(match[2]),!!split);
+            if(rendered===null)return null;
+            output.push(rendered);changed=true;
         }
-        return changed ? output.join('') : null;
+        return changed?output.join(''):null;
     }
     // Only these formatting tokens may cross the MV translator. Keep YEP name boxes opaque,
     // including any variable/name references inside them. MZ keeps its own existing path.
@@ -66,6 +70,28 @@
     const mzNames=/\\[NP]\[\d{1,4}\]/gi;
     const mzFormatting=/\\(?:C\[\d{1,3}\]|[.!|^><])/gi;
     const mzConvertedFormatting=/\x1b(?:C\[\d{1,3}\]|[.!|^><])/gi;
+    // Optional preparation contract, with no native producer wired in this branch.
+    // Only classify a normal stock message with an explicit final no-pause code.
+    function stockNoPauseMZ(raw) {
+        if(typeof raw!=='string'||raw.length>1600||/[\x00-\x09\x0b-\x1f\x7f]/.test(raw))return false;
+        if(!/(^|[^\\])\\\^\s*$/u.test(raw)||/\\!/.test(raw))return false;
+        return !raw.replace(mzFormatting,'').replace(mzNames,'').includes('\\');
+    }
+    function fromPreparedMZ(raw, lookup) {
+        const tokens=raw.split(controls);
+        if(tokens.length>33)return null;
+        let changed=false;
+        for(let i=0;i<tokens.length;i++){
+            if(!isProse(tokens[i],i))continue;
+            const match=separate(tokens[i]);
+            let answer;
+            try{answer=lookup(match[2]);}catch(_){return null;}
+            const value=renderedSegment(tokens,i,match,answer,true);
+            if(value===null)return null;
+            tokens[i]=value;changed=true;
+        }
+        return changed?tokens.join(''):null;
+    }
     function mzRoom(win) {
         const face=window.$gameMessage.faceName?.() ? (window.ImageManager?.faceWidth ?? 144)+24 : 0;
         return {width:(win.innerWidth ?? win.contents.width)-16-face, rows:Math.floor(win.contents.height/win.lineHeight())};
@@ -106,7 +132,7 @@
         if(wrapped.length!==lines.length)state.text=wrapped.join('\n');
         return true;
     }
-    function fit(text, win, engine) {
+    function fit(text, win, engine, preserveRows=false) {
         if (!win.contents || typeof win.textWidth !== 'function' || typeof win.lineHeight !== 'function') return text;
         const {width,rows}=mzRoom(win);
         if (!(width > 0 && rows > 0)) return null;
@@ -121,13 +147,14 @@
                 result.push(line);
                 continue;
             }
+            if(preserveRows){if(win.textWidth(line)>width)return null;result.push(line);continue;}
             const wrapped=wrapPlainLine(line,win,width);
             if(!wrapped)return null;
             result.push(...wrapped);
         }
         return result.length<=rows ? result.join('\n') : null;
     }
-    function install({translate, maxWaitMs=160, now=()=>performance.now(), enabled=()=>true}={}) {
+    function install({translate, maxWaitMs=160, now=()=>performance.now(), enabled=()=>true,timedLookup=null}={}) {
         const proto=window.Window_Message?.prototype;
         const engine=window.__PADPORT_CONFIG__?.engine;
         if (!['MV','MZ'].includes(engine) || !proto || typeof translate !== 'function' ||
@@ -181,17 +208,23 @@
             const game=window.$gameMessage;
             return game?.hasText?.() && !game.scrollMode?.() ? game.allText() : null;
         };
+        const preparedTiming=text=>{
+            const game=window.$gameMessage;
+            return engine==='MZ'&&typeof timedLookup==='function'&&stockNoPauseMZ(text)&&
+                !game.isChoice?.()&&!game.isNumberInput?.()&&!game.isItemChoice?.();
+        };
         proto.updateWait=function(...args){
             if(originalWait.apply(this,args))return true;
             if(!enabled()||this._textState||this.pause)return false;
             const text=current();
-            if (!text)return false;
+            if(!text||preparedTiming(text))return false;
             queue(text,this);
             return active.has(text) && now()-active.get(text)<Math.min(1000,Math.max(0,maxWaitMs)+(engine==='MV'&&/[\\<>]/.test(text)?450:0));
         };
         proto.startMessage=function(...args){
             const text=enabled()?current():null;
-            const translated=text&&cache.get(text);
+            const timed=preparedTiming(text);
+            const translated=timed?fromPreparedMZ(text,timedLookup):text&&cache.get(text);
             if (!translated)return originalStart.apply(this,args);
             if(engine==='MV'){
                 const converter=this.convertEscapeCharacters;
@@ -214,7 +247,7 @@
                 }
                 return result;
             }
-            const fitted=fit(translated,this,engine);
+            const fitted=fit(translated,this,engine,timed);
             if(!fitted)return originalStart.apply(this,args);
             const hadLocal=Object.prototype.hasOwnProperty.call(this,'createTextState');
             const originalCreate=this.createTextState;
@@ -222,7 +255,7 @@
                 if(input!==text)return originalCreate.call(this,input,...args);
                 // Preserve native substitution and measure the resolved names, not the escape text.
                 const display=originalCreate.call(this,fitted,...args);
-                if(fitted.search(mzNames)>=0&&!mzFitsResolvedNames(display,this,fitted))return originalCreate.call(this,input,...args);
+                if((timed||fitted.search(mzNames)>=0)&&!mzFitsResolvedNames(display,this,fitted))return originalCreate.call(this,input,...args);
                 return display;
             };
             try{return originalStart.apply(this,args);}
