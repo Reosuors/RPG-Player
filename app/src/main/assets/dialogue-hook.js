@@ -70,7 +70,7 @@
     const mzNames=/\\[NP]\[\d{1,4}\]/gi;
     const mzFormatting=/\\(?:C\[\d{1,3}\]|[.!|^><])/gi;
     const mzConvertedFormatting=/\x1b(?:C\[\d{1,3}\]|[.!|^><])/gi;
-    // Optional preparation contract, with no native producer wired in this branch.
+    // The injected local cache contains only bounded stock timed phrases for this game.
     // Only classify a normal stock message with an explicit final no-pause code.
     function stockNoPauseMZ(raw) {
         if(typeof raw!=='string'||raw.length>1600||/[\x00-\x09\x0b-\x1f\x7f]/.test(raw))return false;
@@ -210,8 +210,9 @@
         };
         const preparedTiming=text=>{
             const game=window.$gameMessage;
-            return engine==='MZ'&&typeof timedLookup==='function'&&stockNoPauseMZ(text)&&
-                !game.isChoice?.()&&!game.isNumberInput?.()&&!game.isItemChoice?.();
+            if(engine!=='MZ'||typeof timedLookup!=='function'||!stockNoPauseMZ(text)||
+                game.isChoice?.()||game.isNumberInput?.()||game.isItemChoice?.())return null;
+            return fromPreparedMZ(text,timedLookup);
         };
         proto.updateWait=function(...args){
             if(originalWait.apply(this,args))return true;
@@ -224,7 +225,7 @@
         proto.startMessage=function(...args){
             const text=enabled()?current():null;
             const timed=preparedTiming(text);
-            const translated=timed?fromPreparedMZ(text,timedLookup):text&&cache.get(text);
+            const translated=timed||(text&&cache.get(text));
             if (!translated)return originalStart.apply(this,args);
             if(engine==='MV'){
                 const converter=this.convertEscapeCharacters;
@@ -247,7 +248,7 @@
                 }
                 return result;
             }
-            const fitted=fit(translated,this,engine,timed);
+            const fitted=fit(translated,this,engine,!!timed);
             if(!fitted)return originalStart.apply(this,args);
             const hadLocal=Object.prototype.hasOwnProperty.call(this,'createTextState');
             const originalCreate=this.createTextState;

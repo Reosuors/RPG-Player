@@ -53,6 +53,29 @@ public class DialogueBatchTest {
         DialogueBatch.collect("data/CommonEvents.json", new JSONArray().put(row(commands)),true,phrases,()->false);
         assertEquals(Set.of("Visible dialogue."),phrases);
     }
+    @Test public void mzPreparedIndexOnlyEnrollsBoundedStockAutomaticMessages(){
+        JSONArray commands=new JSONArray().put(cmd(101,"")).put(cmd(401,"\\N[2] Reached the station.\\.")).put(cmd(401,"Wait here.\\|\\^ "))
+            .put(cmd(101,"")).put(cmd(401,"Regular message."))
+            .put(cmd(101,"")).put(cmd(401,"Escaped ending.\\\\^"))
+            .put(cmd(101,"")).put(cmd(401,"Player pause.\\!\\^"))
+            .put(cmd(101,"")).put(cmd(401,"Unknown control.\\PX[3]\\^"))
+            .put(cmd(101,"")).put(cmd(401,"Icon control.\\I[3]\\^"))
+            .put(cmd(101,"")).put(cmd(401,"Nonfinal marker.\\^ Extra text."))
+            .put(cmd(105,"")).put(cmd(405,"Scrolling dialogue.\\^"));
+        for(int input:new int[]{102,103,104})commands.put(cmd(101,"")).put(cmd(401,"Input "+input+".\\^")).put(cmd(input,""));
+        var data=new JSONArray().put(row(commands));
+        Set<String> timed=new LinkedHashSet<>(), ordinary=new LinkedHashSet<>();
+        DialogueBatch.collect("data/CommonEvents.json",data,false,ordinary,null,timed,()->false);
+        assertEquals(List.of("Reached the station.","Wait here."),new ArrayList<>(timed));
+        assertTrue(ordinary.contains("Regular message."));
+        DialogueBatch.collect("data/CommonEvents.json",data,true,new LinkedHashSet<>(),null,timed=new LinkedHashSet<>(),()->false);
+        assertTrue(timed.isEmpty());
+        commands=new JSONArray();
+        for(int i=0;i<120;i++)commands.put(cmd(101,"")).put(cmd(401,"Line "+i+".\\^"));
+        DialogueBatch.collect("data/CommonEvents.json",new JSONArray().put(row(commands)),false,new LinkedHashSet<>(),null,timed,()->false);
+        assertEquals(DialogueBatch.MAX_TIMED,timed.size());
+        assertFalse(timed.contains("Line 99."));
+    }
     @Test public void checksOutputShapeAndStopsOnDemand(){
         assertTrue(DialogueBatch.valid("مرحبا"));assertFalse(DialogueBatch.valid("مرحبا\\n"));
         assertNotEquals(DialogueBatch.key("a"),DialogueBatch.key("b"));

@@ -9,7 +9,9 @@ import java.util.regex.Pattern;
 
 /** Extract only stock MV/MZ Show Text commands from their structured event lists. */
 final class DialogueBatch {
-    static final int MAX_PHRASES=4500;
+    static final int MAX_PHRASES=4500, MAX_TIMED=96;
+    private static final Pattern TIMED_END=Pattern.compile("(?<!\\\\)\\\\\\^\\s*$");
+    private static final Pattern TIMED_SAFE=Pattern.compile("\\\\(?:[NP]\\[\\d{1,4}\\]|C\\[\\d{1,3}\\]|[.|^><])",Pattern.CASE_INSENSITIVE);
     private static final Pattern ESC=Pattern.compile("\\\\(?:[A-Za-z]+(?:\\[[^\\]\\r\\n]{0,128}\\])?|[^\\r\\n])|[\\r\\n\\f\\x1b]");
     // Keep in step with the MV live parser: do not feed nameplates, name tokens or waits to the model.
     private static final Pattern MV_ESC=Pattern.compile("<(?:WordWrap|BR|line break)>|\\\\N(?:[1-5]|C|R)?<(?:[^<>\\\\\\r\\n]+|\\\\[NVP]\\[\\d{1,4}\\])+>|\\\\[NVP]\\[\\d{1,4}\\]|\\\\[.!|^><]|\\r?\\n",Pattern.CASE_INSENSITIVE);
@@ -29,19 +31,22 @@ final class DialogueBatch {
         collect(path,json,mv,result,null,done);
     }
     static void collect(String path,Object json,boolean mv,Set<String> result,Set<String> choices,BooleanSupplier done){
-        if(path.equalsIgnoreCase("data/CommonEvents.json")){visit(json,"list",mv,result,choices,done);return;}
-        if(path.equalsIgnoreCase("data/Troops.json")){visit(json,"pages",mv,result,choices,done);return;}
-        if(json instanceof JSONObject)visit(((JSONObject)json).optJSONArray("events"),"pages",mv,result,choices,done);
+        collect(path,json,mv,result,choices,null,done);
     }
-    private static void visit(Object data,String method,boolean mv,Set<String> result,Set<String> choices,BooleanSupplier done){
+    static void collect(String path,Object json,boolean mv,Set<String> result,Set<String> choices,Set<String> timed,BooleanSupplier done){
+        if(path.equalsIgnoreCase("data/CommonEvents.json")){visit(json,"list",mv,result,choices,timed,done);return;}
+        if(path.equalsIgnoreCase("data/Troops.json")){visit(json,"pages",mv,result,choices,timed,done);return;}
+        if(json instanceof JSONObject)visit(((JSONObject)json).optJSONArray("events"),"pages",mv,result,choices,timed,done);
+    }
+    private static void visit(Object data,String method,boolean mv,Set<String> result,Set<String> choices,Set<String> timed,BooleanSupplier done){
         if(!(data instanceof JSONArray))return;JSONArray objects=(JSONArray)data;
         for(int i=0;i<objects.length()&&!done.getAsBoolean()&&result.size()<MAX_PHRASES;i++){
             JSONObject row=objects.optJSONObject(i);if(row==null)continue;
-            if(method.equals("pages"))visit(row.optJSONArray("pages"),"list",mv,result,choices,done);
-            else list(row.optJSONArray("list"),mv,result,choices,done);
+            if(method.equals("pages"))visit(row.optJSONArray("pages"),"list",mv,result,choices,timed,done);
+            else list(row.optJSONArray("list"),mv,result,choices,timed,done);
         }
     }
-    private static void list(JSONArray commands,boolean mv,Set<String> result,Set<String> choiceNames,BooleanSupplier done){
+    private static void list(JSONArray commands,boolean mv,Set<String> result,Set<String> choiceNames,Set<String> timed,BooleanSupplier done){
         if(commands==null)return;
         for(int i=0;i<commands.length()&&!done.getAsBoolean()&&result.size()<MAX_PHRASES;i++){
             JSONObject row=commands.optJSONObject(i);if(row==null)continue;
@@ -69,7 +74,16 @@ final class DialogueBatch {
             if(block.length()>1600||block.indexOf("\u001b")>=0||(mv&&MV_INVALID.matcher(block).find()))continue;
             String[] split=(mv?MV_ESC:ESC).split(block,-1);if(split.length>17)continue;
             if(mv&&Arrays.stream(split).anyMatch(value->value.indexOf('\\')>=0||value.indexOf('<')>=0||value.indexOf('>')>=0))continue;
-            for(String part:split)add(part,result);
+            int next=i+1<commands.length()&&commands.optJSONObject(i+1)!=null?commands.optJSONObject(i+1).optInt("code"):0;
+            boolean timedStock=!mv&&timed!=null&&next!=102&&next!=103&&next!=104&&
+                TIMED_END.matcher(block).find()&&!MV_INVALID.matcher(block).find()&&TIMED_SAFE.matcher(block).replaceAll("").indexOf('\\')<0;
+            for(String part:split){
+                add(part,result);
+                if(timedStock&&timed.size()<MAX_TIMED){
+                    String phrase=part.trim();
+                    if(result.contains(phrase))timed.add(phrase);
+                }
+            }
         }
     }
     static Set<Integer> nearbyMaps(Object map, BooleanSupplier stop){

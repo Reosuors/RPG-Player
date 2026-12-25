@@ -2,6 +2,8 @@
 ;(() => {
     let seq=0, ready=false;
     let prepared=Object.keys(window.__PADPORT_CONFIG__?.preparedDisplay||{}).length>0;
+    const timed=window.__PADPORT_CONFIG__?.preparedTimed;
+    const preparedTimed=timed&&Object.keys(timed).length?text=>Object.prototype.hasOwnProperty.call(timed,text)?timed[text]:null:null;
     const pending=new Map();
     // Native checks saved phrases before its single CPU worker. Leave a bounded slot
     // for such a lookup while an unrelated, uncached line is still computing.
@@ -19,7 +21,7 @@
         result:function(id,text){const job=pending.get(id);if(!job)return;pending.delete(id);clearTimeout(job.wait);job.resolve(text||null);}
     });
     window.addEventListener('load',()=>{
-        window.PadPortDialoguePrototype?.install({translate:request,enabled:()=>ready,maxWaitMs:420});
+        window.PadPortDialoguePrototype?.install({translate:request,enabled:()=>ready,maxWaitMs:420,timedLookup:preparedTimed});
         const lookup=window.PadPortDialogueDisplay?.install({enabled:()=>ready||prepared});
         window.PadPortDialogueChoices?.install({translate:request,lookup,enabled:()=>ready||prepared});
         window.PadPortHost?.dialogueReady?.();

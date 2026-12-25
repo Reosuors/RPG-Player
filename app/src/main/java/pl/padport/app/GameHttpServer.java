@@ -268,8 +268,10 @@ final class GameHttpServer implements Closeable {
                         .put("language", AppLanguage.code(context)).put("renderer", "gecko")
                         .put("dualScreenProfile",DualScreenProfile.identify(source.title,source.engine));
                     GameCompat.config(config,source);
-                if(DialogueSettings.supports(source)&&DialogueSettings.enabled(context,source.id))
-                    config.put("preparedDisplay",new JSONObject(DialogueCache.display(context,source.id)));
+                    if(DialogueSettings.supports(source)&&DialogueSettings.enabled(context,source.id)){
+                        config.put("preparedDisplay",new JSONObject(DialogueCache.display(context,source.id)));
+                        if("MZ".equals(source.engine))config.put("preparedTimed",new JSONObject(DialogueWarmup.timedSnapshot(context,source)));
+                    }
                     String js = "window.__PADPORT_CONFIG__=" + config + ";\n" + new String(asset("gecko-host.js"), StandardCharsets.UTF_8) + "\n"
                         + new String(asset("ui-strings.js"), StandardCharsets.UTF_8) + "\n" + new String(asset("bridge.js"), StandardCharsets.UTF_8)
                         + "\n" + new String(asset("auto-controls.js"),StandardCharsets.UTF_8)

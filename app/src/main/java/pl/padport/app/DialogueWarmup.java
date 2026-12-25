@@ -11,18 +11,26 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
 
 /** Prepares supported on-disk game dialogue before starting either renderer. No network. */
 final class DialogueWarmup {
     private static final int MAX_SOURCE=12*1024*1024;
     private static final long LIMIT=180000;
+    private static final ExecutorService LEGACY_INDEX=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"PadPort-timed-index");t.setDaemon(true);return t;});
+    private static final AtomicBoolean LEGACY_BUSY=new AtomicBoolean();
+    private static final int LEGACY_FILE_BYTES=384*1024;
     static boolean shouldRun(Activity a,JSONObject game){
         String engine=game.optString("engine"),id=game.optString("id");
         return (engine.equals("MV")||engine.equals("MZ"))&&id.matches("[0-9a-f]{24}")&&DialogueSettings.enabled(a,id)&&new DialogueModelPack(a).ready();
     }
     private static Object json(GameSource game,String path) throws IOException,JSONException {
-        String text=new String(game.read(path,MAX_SOURCE),StandardCharsets.UTF_8);
+        return json(game,path,MAX_SOURCE);
+    }
+    private static Object json(GameSource game,String path,int limit) throws IOException,JSONException {
+        String text=new String(game.read(path,limit),StandardCharsets.UTF_8);
         if(text.startsWith("\uFEFF"))text=text.substring(1);
         return new JSONTokener(text).nextValue();
     }
@@ -35,6 +43,51 @@ final class DialogueWarmup {
                 if(cache.prepared())launch.run();else prepare(a,game,cache,launch);
             });
         });
+    }
+    private static String mapPath(int id){return String.format(Locale.ROOT,"data/Map%03d.json",id);}
+    static Map<String,String> timedSnapshot(android.content.Context context,GameSource source){
+        DialogueCache.Store cache=DialogueCache.get(context,source.id);
+        cache.load();
+        Map<String,String> snapshot=cache.timed();
+        // The renderer already opened and indexed the game; do not restore it again or wait here.
+        if(cache.prepared()&&cache.hasWords()&&LEGACY_BUSY.compareAndSet(false,true)){
+            if(cache.beginTimedIndex())LEGACY_INDEX.execute(()->indexSavedTimed(source,cache));
+            else LEGACY_BUSY.set(false);
+        }
+        return snapshot;
+    }
+    // Do not redo warm-up for existing games. Scan a bounded local subset only to reuse stored output.
+    private static void indexSavedTimed(GameSource source,DialogueCache.Store cache){
+        long end=SystemClock.elapsedRealtime()+600;
+        BooleanSupplier stop=()->SystemClock.elapsedRealtime()>=end;
+        boolean indexed=false;
+        try{
+            Set<String> paths=new LinkedHashSet<>(), timed=new LinkedHashSet<>();
+            Object firstData=null;String first="";
+            try{
+                Object sys=json(source,"data/System.json",LEGACY_FILE_BYTES);
+                int map=sys instanceof JSONObject?((JSONObject)sys).optInt("startMapId"):0;
+                if(map>0&&map<10000&&!stop.getAsBoolean()){
+                    first=mapPath(map);paths.add(first);firstData=json(source,first,LEGACY_FILE_BYTES);
+                    for(int nearby:DialogueBatch.nearbyMaps(firstData,stop))paths.add(mapPath(nearby));
+                }
+            }catch(IOException|JSONException ignored){}
+            paths.add("data/CommonEvents.json");
+            for(String path:source.entries.keySet()){
+                if(paths.size()>=9||stop.getAsBoolean())break;
+                if(!path.startsWith(source.prefix))continue;
+                String relative=path.substring(source.prefix.length());
+                if(relative.matches("(?i)data/Map[0-9]{3,4}\\.json"))paths.add(relative);
+            }
+            for(String path:paths){
+                if(stop.getAsBoolean()||timed.size()>=DialogueBatch.MAX_TIMED)break;
+                try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path,LEGACY_FILE_BYTES),false,new LinkedHashSet<>(),null,timed,stop);}
+                catch(IOException|JSONException ignored){}
+            }
+            for(String phrase:timed){String saved=cache.get(phrase);if(saved!=null)cache.timed(phrase,saved);}
+            indexed=true;
+        }catch(Exception ignored){/* A failed index must not delay the game or discard the cache. */}
+        finally{cache.endTimedIndex(indexed);LEGACY_BUSY.set(false);}
     }
     private static void prepare(Activity a,JSONObject game,DialogueCache.Store cache,Runnable launch){
         AtomicBoolean skip=new AtomicBoolean();
@@ -62,7 +115,7 @@ final class DialogueWarmup {
             try {
                 if(stop.getAsBoolean())return;
                 GameSource source=GameSource.restore(a,game);
-                Set<String> phrases=new LinkedHashSet<>(), display=new LinkedHashSet<>(), choices=new LinkedHashSet<>();
+                Set<String> phrases=new LinkedHashSet<>(), display=new LinkedHashSet<>(), choices=new LinkedHashSet<>(), timed=new LinkedHashSet<>();
                 boolean mv="MV".equals(source.engine);
                 String first="";
                 try {Object sys=json(source,"data/System.json");DialogueBatch.display("data/System.json",sys,display);if(sys instanceof JSONObject){int map=((JSONObject)sys).optInt("startMapId");if(map>0&&map<10000)first=String.format(Locale.ROOT,"data/Map%03d.json",map);}}
@@ -88,7 +141,7 @@ final class DialogueWarmup {
                 int count=0;
                 for(String path:paths){
                     if(stop.getAsBoolean()||phrases.size()>=DialogueBatch.MAX_PHRASES||count++>=1200)break;
-                    try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path),mv,phrases,choices,stop);}
+                    try{DialogueBatch.collect(path,path.equals(first)&&firstData!=null?firstData:json(source,path),mv,phrases,choices,timed,stop);}
                     catch(IOException|JSONException ignored){}
                 }
                 for(String data:new String[]{"Items","Skills","Weapons","Armors","States"}){
@@ -98,9 +151,10 @@ final class DialogueWarmup {
                 }
                 Set<String> ordered=new LinkedHashSet<>();
                 // Interleave early dialogue and stock labels so neither consumes the entire time budget.
-                Iterator<String> text=phrases.iterator(), labels=display.iterator();
-                while(ordered.size()<DialogueBatch.MAX_PHRASES&&(text.hasNext()||labels.hasNext())){
-                    if(labels.hasNext())ordered.add(labels.next());
+                Iterator<String> text=phrases.iterator(), labels=display.iterator(), urgent=timed.iterator();
+                while(ordered.size()<DialogueBatch.MAX_PHRASES&&(text.hasNext()||labels.hasNext()||urgent.hasNext())){
+                    if(urgent.hasNext())ordered.add(urgent.next());
+                    if(labels.hasNext()&&ordered.size()<DialogueBatch.MAX_PHRASES)ordered.add(labels.next());
                     for(int i=0;i<3&&text.hasNext()&&ordered.size()<DialogueBatch.MAX_PHRASES;i++)ordered.add(text.next());
                 }
                 total=ordered.size();
@@ -120,6 +174,7 @@ final class DialogueWarmup {
                         if(DialogueBatch.valid(value)){
                             prepared++;
                             if(display.contains(phrase)||choices.contains(phrase))cache.label(phrase,value);
+                            if(timed.contains(phrase))cache.timed(phrase,value);
                         }
                         done++;
                         long now=SystemClock.elapsedRealtime();
@@ -131,6 +186,7 @@ final class DialogueWarmup {
                         }
                     }
                 }finally{if(setup!=null)setup.close();}
+                if(!mv&&!stop.getAsBoolean())cache.endTimedIndex(true);
             }catch(Exception|LinkageError|OutOfMemoryError ignored){
                 // Loading the game still works with its original dialogue and completed cached lines.
             }finally{
