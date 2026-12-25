@@ -20,9 +20,9 @@
             const rendered=result.trim();
             // A model may drop punctuation immediately after a protected actor/name lookup.
             // Keep the resolved name separate from neighboring Arabic words in that case.
-            const isReference=s=>typeof s==='string'&&/^\\[NVP]\[/i.test(s);
-            const left=match[1]||(split&&isReference(tokens[i-1])&&/^\p{L}/u.test(rendered)?' ':'');
-            const right=match[3]||(split&&isReference(tokens[i+1])&&/\p{L}$/u.test(rendered)?' ':'');
+            const isReference=s=>typeof s==='string'&&(split?/^\\[NVP]\[/i:/^\\[NP]\[/i).test(s);
+            const left=match[1]||(isReference(tokens[i-1])&&/^\p{L}/u.test(rendered)?' ':'');
+            const right=match[3]||(isReference(tokens[i+1])&&/\p{L}$/u.test(rendered)?' ':'');
             output.push(left+rendered+right);
             changed = true;
         }
@@ -63,18 +63,37 @@
         }
         return numRows<=rows?out:null;
     }
+    const mzNames=/\\[NP]\[\d{1,4}\]/gi;
+    const mzFormatting=/\\(?:C\[\d{1,3}\]|[.!|^><])/gi;
+    const mzConvertedFormatting=/\x1b(?:C\[\d{1,3}\]|[.!|^><])/gi;
+    function mzRoom(win) {
+        const face=window.$gameMessage.faceName?.() ? (window.ImageManager?.faceWidth ?? 144)+24 : 0;
+        return {width:(win.innerWidth ?? win.contents.width)-16-face, rows:Math.floor(win.contents.height/win.lineHeight())};
+    }
+    function mzFitsResolvedNames(state, win, raw) {
+        if(!win.contents||typeof win.textWidth!=='function'||typeof win.lineHeight!=='function' ||
+            typeof state?.text!=='string'||state.text.length>3200)return false;
+        // Names must not add or remove even otherwise supported renderer controls.
+        const expected=(raw.match(mzFormatting)||[]).map(token=>token.slice(1).toUpperCase()).join('\n');
+        const actual=(state.text.match(mzConvertedFormatting)||[]).map(token=>token.slice(1).toUpperCase()).join('\n');
+        if(expected!==actual)return false;
+        const {width,rows}=mzRoom(win), lines=state.text.split('\n');
+        if(!(width>0&&rows>0)||lines.length>rows)return false;
+        return lines.every(line=>{
+            const measured=line.replace(mzConvertedFormatting,'');
+            return !/[\\\x00-\x1f\x7f]/.test(measured)&&win.textWidth(measured)<=width;
+        });
+    }
     function fit(text, win, engine) {
         if (!win.contents || typeof win.textWidth !== 'function' || typeof win.lineHeight !== 'function') return text;
-        const faceMargin=window.$gameMessage.faceName?.() ? (window.ImageManager?.faceWidth ?? 144)+24 : 0;
-        const width = (win.innerWidth ?? win.contents.width) - 16 - faceMargin;
-        const rows = Math.floor(win.contents.height / win.lineHeight());
+        const {width,rows}=mzRoom(win);
         if (!(width > 0 && rows > 0)) return null;
         const result = [];
         for (const line of text.split('\n')) {
             // Control escapes may change font size, color or add an icon. Do not move them or guess at width.
             if (line.includes('\\')) {
                 if(engine==='MV')return null;
-                const visible=line.replace(/\\(?:C\[\d{1,3}\]|[.!|^><])/gi,'');
+                const visible=line.replace(mzFormatting,'').replace(mzNames,'');
                 if(visible.includes('\\')||win.textWidth(visible)>width)return null;
                 result.push(line);
                 continue;
@@ -181,7 +200,13 @@
             if(!fitted)return originalStart.apply(this,args);
             const hadLocal=Object.prototype.hasOwnProperty.call(this,'createTextState');
             const originalCreate=this.createTextState;
-            this.createTextState=function(input,...state){return originalCreate.call(this,input===text?fitted:input,...state);};
+            this.createTextState=function(input,...args){
+                if(input!==text)return originalCreate.call(this,input,...args);
+                // Preserve native substitution and measure the resolved names, not the escape text.
+                const display=originalCreate.call(this,fitted,...args);
+                if(fitted.search(mzNames)>=0&&!mzFitsResolvedNames(display,this,fitted))return originalCreate.call(this,input,...args);
+                return display;
+            };
             try{return originalStart.apply(this,args);}
             finally {if(hadLocal)this.createTextState=originalCreate;else delete this.createTextState;}
         };
