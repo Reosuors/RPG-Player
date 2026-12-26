@@ -14,8 +14,8 @@ android {
         if (classicTest) applicationIdSuffix '.classicdebug'
         minSdk 26
         targetSdk 35
-        versionCode 22
-        versionName '2.4.3'
+        versionCode 23
+        versionName '2.4.4'
         ndk { abiFilters packageAbi }
         buildConfigField 'boolean', 'CLASSIC_X86_TEST', classicTest.toString()
         buildConfigField 'boolean', 'GECKO_AVAILABLE', (!classicTest && !compactPreview).toString()
