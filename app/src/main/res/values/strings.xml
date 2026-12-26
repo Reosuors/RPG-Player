@@ -202,6 +202,7 @@
     <string name="cheats_title">Cheats</string>
     <string name="cheats_title_game">Cheats: %1$s</string>
     <string name="cheats_recover">Fully restore the party</string>
+    <string name="cheats_recover_mv_mz">Restore party HP, MP and TP</string>
     <string name="cheats_gold">Add 1,000 currency</string>
     <string name="cheats_apply">Apply</string>
     <string name="cheats_warning">This changes the active single-player game. The player does not create a save, but the game may include the change the next time it saves. Use a separate save slot if you want to keep the original progress.</string>

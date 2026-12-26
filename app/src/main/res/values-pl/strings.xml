@@ -179,6 +179,7 @@
     <string name="cheats_max">Osiągnięto limit waluty.</string>
     <string name="cheats_no_entries">Nie ma tu zgodnych opcji. Spróbuj ponownie na mapie po wczytaniu gry.</string>
     <string name="cheats_recover">W pełni uzdrów drużynę</string>
+    <string name="cheats_recover_mv_mz">Odnów HP, MP i TP drużyny</string>
     <string name="cheats_remove_state">Usuń efekt</string>
     <string name="cheats_state_for">%1$s: %2$s (%3$s)</string>
     <string name="cheats_states">Efekty postaci</string>

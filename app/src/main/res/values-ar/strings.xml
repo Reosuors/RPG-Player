@@ -201,6 +201,7 @@
     <string name="cheats_title">الغش</string>
     <string name="cheats_title_game">الغش: %1$s</string>
     <string name="cheats_recover">استعد صحة وطاقة الفريق</string>
+    <string name="cheats_recover_mv_mz">استعد صحة وطاقة الفريق (HP وMP وTP)</string>
     <string name="cheats_gold">أضف 1,000 من عملة اللعبة</string>
     <string name="cheats_apply">طبّق</string>
     <string name="cheats_warning">يتغيّر وضع اللعبة الحالية. التطبيق لا يحفظ التغيير تلقائيًا، لكن اللعبة قد تحفظه في المرة القادمة. استخدم خانة حفظ ثانية إذا أردت إبقاء تقدمك الأصلي.</string>

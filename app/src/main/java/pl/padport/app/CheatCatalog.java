@@ -42,7 +42,7 @@ final class CheatCatalog {
     }
     private String text(int id){return activity.getString(id);}
     void open(){
-        int[] labels=expanded?new int[]{R.string.cheats_recover,R.string.cheats_currency,R.string.cheats_items,R.string.cheats_states,R.string.cheats_progression,R.string.cheats_session_modes,R.string.cheats_advanced}:
+        int[] labels=expanded?new int[]{R.string.cheats_recover_mv_mz,R.string.cheats_currency,R.string.cheats_items,R.string.cheats_states,R.string.cheats_progression,R.string.cheats_session_modes,R.string.cheats_advanced}:
             new int[]{R.string.cheats_recover,R.string.cheats_gold,R.string.cheats_items,R.string.cheats_states};
         String[] names=new String[labels.length];for(int i=0;i<labels.length;i++)names[i]=text(labels[i]);
         new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.cheats_title_game,title))

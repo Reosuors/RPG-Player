@@ -1,10 +1,18 @@
 /* Opt-in primitive changes in stock local single-player engine state. Never writes saves. */
 ;(() => {
-    const valid=()=>['MV','MZ'].includes(window.__PADPORT_CONFIG__?.engine)
+    const supported=()=>['MV','MZ'].includes(window.__PADPORT_CONFIG__?.engine);
+    const valid=()=>supported()
         && typeof window.Scene_Map==='function' && window.SceneManager?._scene instanceof window.Scene_Map
         && window.$gameMap && !window.$gameMap.isEventRunning?.() && !window.$gameMessage?.isBusy?.()
         && !window.$gamePlayer?.isTransferring?.()
         && window.$gameParty && Array.isArray(window.$gameParty.members?.()) && window.$gameParty.members().length>0;
+    function recoveryBattle(){
+        const scene=window.SceneManager?._scene, manager=window.BattleManager;
+        return supported() && typeof window.Scene_Battle==='function' && scene instanceof window.Scene_Battle
+            && window.$gameParty?.inBattle?.() && manager && !manager.isAborting?.() && !manager.isBattleEnd?.()
+            && !window.SceneManager?.isSceneChanging?.() && !window.$gameMessage?.isBusy?.()
+            && !window.$gameTroop?.isEventRunning?.() ? scene : null;
+    }
     const legalId=id=>Number.isSafeInteger(id)&&id>0&&id<=200000;
     const between=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
     const clean=s=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,64):'';
@@ -77,14 +85,22 @@
         return [];
     }
     function apply(action,id,actorId,value,expected){
-        if(!valid())return 'unavailable';
         try {
+            const battle=action==='recover'?recoveryBattle():null;
+            if(!battle&&!valid())return 'unavailable';
             const party=window.$gameParty;
             if(action==='recover') {
-                const members=party.members();
-                if(members.length>32||!members.every(a=>a&&typeof a.recoverAll==='function'))return 'unavailable';
-                for(const actor of members)actor.recoverAll();
-                return 'done';
+                const members=battle?party.battleMembers?.():party.members();
+                if(!Array.isArray(members)||!members.length||members.length>32||!members.every(a=>
+                    a?.isActor?.()&&typeof a.recoverAll==='function'&&typeof a.setTp==='function'
+                    &&typeof a.maxTp==='function'&&Number.isFinite(a.maxTp())&&a.maxTp()>=0))return 'unavailable';
+                for(const actor of members){
+                    actor.recoverAll();
+                    actor.setTp(actor.maxTp());
+                }
+                // Stock MV draws values into the window; MZ gauges read their battler every frame.
+                battle?.refreshStatus?.();
+                return members.every(a=>a.hp===a.mhp&&a.mp===a.mmp&&a.tp===a.maxTp())?'done':'unavailable';
             }
             if(action==='gold'){
                 if(typeof party.gainGold!=='function'||typeof party.gold!=='function'||typeof party.maxGold!=='function')return 'unavailable';
