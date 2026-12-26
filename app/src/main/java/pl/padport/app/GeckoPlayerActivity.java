@@ -52,6 +52,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private boolean cheatOverlayOpen;
     private android.widget.ImageButton cheatShortcut;
     private final CheatPadNavigation cheatPad=new CheatPadNavigation();
+    private final CheatTextEditor cheatEditor=new CheatTextEditor(this);
     private StageHint stageHint;
     private boolean inputSuspended=true;
     private DualScreenSession dualScreen;
@@ -105,7 +106,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void start(GameSource game, GameHttpServer http) {
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
-        cheatOverlayOpen=false;cheatPad.reset();cheatShortcut=null;if(cheats!=null){cheats.clear();cheats=null;}
+        cheatEditor.gameWindow(false);cheatOverlayOpen=false;cheatPad.reset();cheatShortcut=null;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source = game;
         controllers.game(game.id);
@@ -133,6 +134,13 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
         server.cheatBackupExport=()->runOnUiThread(()->{if(server==http)exportCheatBackup();});
         server.cheatOverlay=open->runOnUiThread(()->{if(server==http)cheatInput(open);});
+        server.cheatText=request->runOnUiThread(()->{
+            if(server!=http||session==null||isDestroyed()||isFinishing())return;
+            GeckoSession editorSession=session;
+            java.util.function.Consumer<String> reply=value->{if(session==editorSession&&server==http)http.command("cheat-text:"+value);};
+            if(!cheatOverlayOpen||!foreground){reply.accept(request.reply(null));return;}
+            cheatEditor.open(request,reply);
+        });
         server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
         server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
         server.translate=payload->runOnUiThread(()->{
@@ -376,7 +384,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void cheatInput(boolean open){
         if(isDestroyed()||isFinishing()||cheatOverlayOpen==open)return;
-        cheatOverlayOpen=open;cheatPad.reset();
+        cheatOverlayOpen=open;cheatEditor.gameWindow(open);cheatPad.reset();
         inputSuspended=!hasWindowFocus();
         if(controllers!=null)controllers.clear(!foreground||inputSuspended);
         refreshVirtualController();showMenuButton();updateKeyboard();
@@ -586,6 +594,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
 
     private void closeSession() {
+        cheatEditor.gameWindow(false);
         GeckoSession previous=session;
         session=null;
         if(view!=null)view.releaseSession();

@@ -32,6 +32,8 @@
         }
     }
     function fitToViewport() {
+        // The game is paused under this overlay; keyboard-driven intermediate sizes belong to the editor only.
+        if(window.PadPortAdvancedCheats?.active?.())return false;
         const g = window.Graphics;
         if (!g || !g._canvas || !(g._width > 0 && g._height > 0) || typeof g._updateAllElements !== 'function') return false;
         const [width, height] = viewportSize();

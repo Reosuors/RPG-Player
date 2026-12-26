@@ -20,6 +20,9 @@
         else if (command === 'exportSaves') pad.exportSaves();
         else if (command.startsWith('hint:')) window.PadPortStageHint?.send(command.slice(5));
         else if (command === 'cheat-engine-open') window.PadPortAdvancedCheats?.open();
+        else if (command.startsWith('cheat-text:')) {
+            try{const args=JSON.parse(command.slice(11));window.PadPortAdvancedCheats?.textResult(...args);}catch(_){}
+        }
         else if (command.startsWith('cheat-control:')) window.PadPortAdvancedCheats?.navigate(command.slice(14));
         else if (command === 'cheat-engine-back') window.PadPortAdvancedCheats?.back();
         else if (command.startsWith('cheat-request:')) window.PadPortLocalCheats?.message(command.slice(14));
@@ -41,6 +44,9 @@
         autoControls: message => post('auto-controls',message),
         hintReply: payload => post('hint-reply', payload),
         cheatOverlay: open => {cheatNotice=cheatNotice.then(()=>post('cheat-overlay',open?'1':'0'));return cheatNotice;},
+        cheatText: payload => cheatNotice.then(()=>fetch('__padport__/cheat-text',{method:'POST',body:payload})).then(r=>{if(!r.ok)throw Error('editor unavailable');}).catch(()=>{
+            try{window.PadPortAdvancedCheats?.textResult(JSON.parse(payload)[0],null);}catch(_){}
+        }),
         cheatBackupExport: () => post('cheat-backup-export',''),
         cheatBackup: payload => fetch('__padport__/cheat-backup',{method:'POST',body:payload}).then(r=>r.ok?r.text():'io-error'),
         cheatReply: payload => post('cheat-reply', payload),

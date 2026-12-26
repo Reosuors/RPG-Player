@@ -84,7 +84,35 @@
     }
     function decorate(b,key,fallback=''){b.prepend(pict(key,fallback));b.classList.add('pict-button');return b;}
     function card(title,icon,key){const panel=element('section',null,'card'), head=element('h3');head.append(pict(key,icon),element('span',title));panel.append(head);return panel;}
-    function field(type,label,value){const input=element('input');input.type=type;input.setAttribute('aria-label',label);if(value!=null)input.value=value;if(type==='number')input.inputMode='numeric';return input;}
+    let editSerial=Date.now()%1000000000, pendingText=null;
+    function bindText(input,kind,label,max){
+        if(typeof window.PadPortHost?.cheatText!=='function')return input;
+        // A readonly web field neither starts a renderer IME session nor causes focus zoom.
+        input.readOnly=true;input.inputMode='none';input.dataset.nativeEdit='';
+        input.addEventListener('click',()=>{
+            if(!host||pendingText)return;
+            const id=++editSerial;
+            pendingText={id,kind,input,max};
+            try{window.PadPortHost.cheatText(JSON.stringify([id,kind,limited(label,120),limited(input.value,max),max]));}
+            catch(_){textResult(id,null);}
+        });return input;
+    }
+    function textResult(id,value){
+        const edit=pendingText;if(!edit||edit.id!==id)return;
+        pendingText=null;
+        if(!host||!edit.input.isConnected||typeof value!=='string'||value.length>edit.max)return;
+        if(edit.kind==='number'){
+            value=value.trim().replace(/[\u0660-\u0669\u06F0-\u06F9]/g,c=>String(c.charCodeAt(0)&15));
+            if(!/^-?[0-9]*$/.test(value)||value==='-')return say(t('Enter a whole number.','اكتب عدداً صحيحاً.'));
+        }
+        edit.input.value=value;edit.input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    function field(type,label,value){
+        const input=element('input');input.type=type;input.setAttribute('aria-label',label);if(value!=null)input.value=value;
+        if(type==='number')input.inputMode='numeric';
+        if(type==='number'||type==='search')bindText(input,type,label,type==='number'?24:160);
+        return input;
+    }
     function select(kind){const dropdown=element('select');dropdown.setAttribute('aria-label',kinds[kind]);for(const [id,name] of rows(kind)){
         const op=element('option',name);op.value=String(id);dropdown.append(op);
     }return dropdown;}
@@ -204,7 +232,7 @@
         }return c;
     }
     function presetPanel(){
-        const c=card(t('Session presets','إعدادات جاهزة للجلسة'),'▤'), box=element('textarea');box.setAttribute('aria-label',t('Preset text','نص الإعداد'));box.maxLength=3000;
+        const c=card(t('Session presets','إعدادات جاهزة للجلسة'),'▤'), box=element('textarea');box.setAttribute('aria-label',t('Preset text','نص الإعداد'));box.maxLength=3000;bindText(box,'preset',t('Preset text','نص الإعداد'),3000);
         function current(){const states=rows('modes'), values={};for(const [i,[mode]] of modes.entries())if(integer(states[i],0,mode==='speed'?2:1))values[mode]=states[i];return JSON.stringify({format:'PadPort cheat modes',version:1,values});}
         function readPreset(text){
             if(typeof text!=='string'||text.length>3000)throw Error('size');const p=JSON.parse(text);
@@ -360,7 +388,7 @@
         const current=host.shadowRoot.activeElement;
         if(!targets.includes(current)){focusControl(ui.querySelector('nav [aria-pressed=true]')&& !ui.querySelector('.veil')?ui.querySelector('nav [aria-pressed=true]'):targets[0]);return true;}
         if(action==='ok'){
-            if(current.matches('button,[type=checkbox]'))current.click();
+            if(current.matches('button,[type=checkbox],[data-native-edit]'))current.click();
             if(host&&!controls().includes(host.shadowRoot.activeElement))focusControl(ui.querySelector('nav [aria-pressed=true]')||controls()[0]);
             return true;
         }
@@ -390,13 +418,13 @@
         const k=event.key, current=host.shadowRoot.activeElement;
         if(k==='Escape'){event.preventDefault();if(!event.repeat)navigate('back');return;}
         if(k==='Tab'){event.preventDefault();navigate(event.shiftKey?'prev':'next');return;}
-        if(current?.matches('select,textarea,input:not([type=checkbox]):not([type=range])'))return;
+        if(current?.matches(':not([data-native-edit]):is(select,textarea,input:not([type=checkbox]):not([type=range]))'))return;
         const action={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',' ':'ok'}[k];
         if(action){event.preventDefault();if(action!=='ok'||!event.repeat)navigate(action);}
     }
     function close(){
         if(!host)return;
-        host.remove();host=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
+        host.remove();host=null;pendingText=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
         try{window.PadPortHost?.cheatOverlay?.(false);}catch(_){}
         try{triggerFocus?.focus?.({preventScroll:true});}catch(_){}
         window.PadPort?.resume?.();
@@ -457,7 +485,8 @@
     @media(orientation:landscape) and (max-height:450px){.shell,.shell[data-view=relations]{height:91vh;width:83vw;transform:none}h2{font-size:1.4em}.interior{padding:.35em .5em;gap:.35em}.cards{gap:.34em}.card{gap:.17em;padding:.36em}.shell{font-size:clamp(9px,1.28vw,15px)}footer{padding:.31em .55em}.mode{min-height:1.75em}button{min-height:2.15em}}
     /* Reference skin. Layout ratios are matched in landscape; narrow screens keep their accessible reflow. */
     button,input,select{touch-action:manipulation}
-    [data-menu-focus]:focus{outline:2px solid #edafff;outline-offset:-2px}
+    [data-native-edit]{cursor:pointer}
+    [data-native-edit]:focus,[data-menu-focus]:focus{outline:2px solid #edafff;outline-offset:-2px}
     :host{background:transparent;color:#f7edff}
     .shell{background:radial-gradient(ellipse at 28% 2%,#241641 0%,#191230 44%,#16102b 100%);border-color:#ac78e4;box-shadow:0 0 .2em .12em #986bc9,0 0 .9em #6122a18a,inset 0 0 .8em #603e90;border-radius:1.45em}
     .shell[data-view=relations]{background:radial-gradient(ellipse at 47% 8%,#210b48 0,#140831 51%,#13082e 100%);border-color:#c475f8;box-shadow:0 0 .24em .13em #9f50dd,0 0 .8em #7330aeb0,inset 0 0 .8em #6328a0}
@@ -521,5 +550,5 @@
       .rel-banner>small{white-space:nowrap}.rel-row .rel-edit{font-size:.96em;padding:.54em .77em}.rel-value{min-width:4.7em}
     }
     `;
-    window.PadPortAdvancedCheats=Object.freeze({open,close,back,navigate,active:()=>!!host});
+    window.PadPortAdvancedCheats=Object.freeze({open,close,back,navigate,textResult,active:()=>!!host});
 })();

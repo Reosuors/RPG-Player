@@ -44,6 +44,7 @@ final class GameHttpServer implements Closeable {
     volatile Consumer<String> translate=payload->{};
     volatile Consumer<String> cheatResult=payload->{};
     volatile Consumer<Boolean> cheatOverlay=open->{};
+    volatile Consumer<CheatTextEditor.Request> cheatText=request->{};
     volatile Runnable cheatBackupExport=()->{};
     volatile Consumer<String> hintReply=payload->{};
     volatile Consumer<String> cheatReply=payload->{};
@@ -259,6 +260,11 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/cheat-overlay":
                     if("POST".equals(r.method)&&r.body.length==1&&(r.body[0]=='0'||r.body[0]=='1'))cheatOverlay.accept(r.body[0]=='1');
                     bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-text":
+                    if(!"POST".equals(r.method)){error(out,r,405,"Method Not Allowed");return true;}
+                    CheatTextEditor.Request editor=r.body.length<=16000?CheatTextEditor.Request.parse(new String(r.body,StandardCharsets.UTF_8)):null;
+                    if(editor==null){error(out,r,400,"Invalid editor request");return true;}
+                    cheatText.accept(editor);bytes(out,r,"text/plain",new byte[0]);return true;
                 case "__padport__/cheat-backup-export":
                     if("POST".equals(r.method)&&r.body.length==0)cheatBackupExport.run();
                     bytes(out,r,"text/plain",new byte[0]);return true;

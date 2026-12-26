@@ -33,6 +33,7 @@ public class PlayerActivity extends LocalizedActivity {
     private boolean cheatOverlayOpen;
     private android.widget.ImageButton cheatShortcut;
     private final CheatPadNavigation cheatPad=new CheatPadNavigation();
+    private final CheatTextEditor cheatEditor=new CheatTextEditor(this);
     private StageHint stageHint;
     private boolean inputSuspended=true;
     private volatile DualScreenSession dualScreen;
@@ -78,7 +79,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         if(game!=null&&!DualScreenProfile.identify(game.title,game.engine).isEmpty())dualScreen=new DualScreenSession(this,game);
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
-        cheatOverlayOpen=false;cheatPad.reset();cheatShortcut=null;if(cheats!=null){cheats.clear();cheats=null;}
+        cheatEditor.gameWindow(false);cheatOverlayOpen=false;cheatPad.reset();cheatShortcut=null;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source=game;controllers.game(source==null?null:source.id);root.removeAllViews();web=new WebView(this);
         keyboard=new KeyboardDispatcher(event->{if(web!=null)web.dispatchKeyEvent(event);});
@@ -180,7 +181,7 @@ public class PlayerActivity extends LocalizedActivity {
     private void js(String code){if(web!=null)web.evaluateJavascript("if(window.PadPort){"+code+";}",null);}
     private void cheatInput(boolean open){
         if(isDestroyed()||isFinishing()||cheatOverlayOpen==open)return;
-        cheatOverlayOpen=open;cheatPad.reset();
+        cheatOverlayOpen=open;cheatEditor.gameWindow(open);cheatPad.reset();
         inputSuspended=!hasWindowFocus();
         if(controllers!=null)controllers.clear(!foreground||inputSuspended);
         refreshVirtualController();showMenuButton();updateKeyboard();
@@ -303,6 +304,15 @@ public class PlayerActivity extends LocalizedActivity {
         }
         @JavascriptInterface public void autoControls(String result){if(result.length()<=128)runOnUiThread(()->{if(source!=null&&!isDestroyed())controllers.automatic(result);});}
         @JavascriptInterface public void cheatOverlay(boolean open){runOnUiThread(()->{if(web==owner)cheatInput(open);});}
+        @JavascriptInterface public void cheatText(String payload){
+            var request=CheatTextEditor.Request.parse(payload);if(request==null)return;
+            runOnUiThread(()->{
+                if(web!=owner||isDestroyed()||isFinishing())return;
+                java.util.function.Consumer<String> reply=value->{if(web==owner)js("window.PadPortAdvancedCheats?.textResult(..."+value+")");};
+                if(!cheatOverlayOpen||!foreground){reply.accept(request.reply(null));return;}
+                cheatEditor.open(request,reply);
+            });
+        }
         @JavascriptInterface public void cheatBackupExport(){runOnUiThread(()->exportCheatBackup());}
         @JavascriptInterface public String cheatBackup(String payload){return CheatBackupStore.save(source,payload);}
         @JavascriptInterface public void cheatReply(String body){if(body!=null&&body.length()<=50000)runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});}
@@ -365,6 +375,7 @@ public class PlayerActivity extends LocalizedActivity {
     }
     /** The WebView renderer died (crash or low-memory kill). Keep the app, offer a restart. */
     private void renderGone(boolean crashed){
+        cheatEditor.gameWindow(false);
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null)dualScreen.pause();
         log("WebView renderer "+(crashed?"crashed":"was killed by the system to free memory"));
@@ -380,6 +391,7 @@ public class PlayerActivity extends LocalizedActivity {
             .setNegativeButton(R.string.back_to_library,(d,n)->finish()).setCancelable(false).show();
     }
     @Override protected void onDestroy(){
+        cheatEditor.gameWindow(false);
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         menuHandler.removeCallbacks(hideMenuButton);
