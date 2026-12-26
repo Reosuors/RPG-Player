@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' }
 
 def classicTest = project.hasProperty('classicX86Test')
+def requireDesktopRunner = project.hasProperty("requireDesktopRunner")
 def compactPreview = project.hasProperty('compactPreview')
 if (compactPreview && classicTest) throw new GradleException('Choose only one test configuration')
 def packageAbi = classicTest ? 'x86' : 'arm64-v8a'
@@ -14,8 +15,8 @@ android {
         if (classicTest) applicationIdSuffix '.classicdebug'
         minSdk 26
         targetSdk 35
-        versionCode 28
-        versionName '2.4.9'
+        versionCode 29
+        versionName '2.4.10'
         ndk { abiFilters packageAbi }
         buildConfigField 'boolean', 'CLASSIC_X86_TEST', classicTest.toString()
         buildConfigField 'boolean', 'GECKO_AVAILABLE', (!classicTest && !compactPreview).toString()
@@ -59,7 +60,13 @@ tasks.register('checkEasyRpgEngine') {
         }
     }
 }
-preBuild.dependsOn 'checkRgssEngine', 'checkEasyRpgEngine'
+tasks.register('checkRenPyDesktopRunner') {
+    doLast {
+        if (requireDesktopRunner && !file('src/main/assets/renpy-desktop-runtime/verified.sha256').isFile())
+            throw new GradleException('Verified RenPy desktop runner missing: run python tools/fetch_renpy_runner.py')
+    }
+}
+preBuild.dependsOn 'checkRgssEngine', 'checkEasyRpgEngine', 'checkRenPyDesktopRunner'
 
 dependencies {
     implementation files('libs/onnxruntime-android-1.22.0.aar')
