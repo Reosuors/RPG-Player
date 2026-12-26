@@ -50,6 +50,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private DialogueSession dialogue;
     private CheatCatalog cheats;
     private boolean cheatOverlayOpen;
+    private android.widget.ImageButton cheatShortcut;
+    private final CheatPadNavigation cheatPad=new CheatPadNavigation();
     private StageHint stageHint;
     private boolean inputSuspended=true;
     private DualScreenSession dualScreen;
@@ -103,7 +105,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void start(GameSource game, GameHttpServer http) {
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
-        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;cheatPad.reset();cheatShortcut=null;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source = game;
         controllers.game(game.id);
@@ -130,7 +132,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         server.hintReply=body->runOnUiThread(()->{if(server==http&&stageHint!=null&&!isDestroyed())stageHint.reply(body);});
         server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
         server.cheatBackupExport=()->runOnUiThread(()->{if(server==http)exportCheatBackup();});
-        server.cheatOverlay=open->runOnUiThread(()->{if(server==http&&!isDestroyed())cheatOverlayOpen=open;});
+        server.cheatOverlay=open->runOnUiThread(()->{if(server==http)cheatInput(open);});
         server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
         server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
         server.translate=payload->runOnUiThread(()->{
@@ -215,6 +217,14 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48),Gravity.TOP|Gravity.END);
         tp.setMarginEnd(Ui.dp(this,68));tp.topMargin=Ui.dp(this,8);
         root.addView(quickTouch.button,tp);
+        if(cheats!=null){
+            cheatShortcut=Ui.iconButton(this,R.drawable.ic_cheat_shortcut,getString(R.string.cheats_title),()->{if(cheatOverlayOpen)onBackPressed();else openCheatEngine();});
+            cheatShortcut.setFocusable(false);
+            cheatShortcut.setAlpha(.9f);
+            FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48),Gravity.TOP|Gravity.END);
+            cp.setMarginEnd(Ui.dp(this,124));cp.topMargin=Ui.dp(this,8);root.addView(cheatShortcut,cp);
+            cheatShortcut.setVisibility(View.GONE);
+        }
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int right = 0, left = 0;
             if (android.os.Build.VERSION.SDK_INT >= 28) {
@@ -291,12 +301,18 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         recoverInput(true);
-        if (controllers != null && controllers.key(event)) return true;
-        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) { if (menu != null) menu.dismiss(); else if(cheatOverlayOpen&&server!=null)server.command("cheat-engine-back"); else openMenu(); }
+        if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){
+            if(event.getAction()==KeyEvent.ACTION_UP)onBackPressed();
             return true;
         }
+        if(controllers!=null&&controllers.key(event))return true;
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onBackPressed(){
+        if(menu!=null)menu.dismiss();
+        else if(cheatOverlayOpen&&server!=null)server.command("cheat-engine-back");
+        else openMenu();
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
@@ -323,6 +339,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
     private void showMenuButton() {
         menuHandler.removeCallbacks(hideMenuButton);
+        refreshCheatShortcut();
+        if(cheatOverlayOpen){if(menuButton!=null)menuButton.setVisibility(View.INVISIBLE);return;}
         if (menuButton == null || !foreground || menu != null || isFinishing()) return;
         menuButton.setVisibility(View.VISIBLE);
         if (!touchingScreen) menuHandler.postDelayed(hideMenuButton, MENU_IDLE_MS);
@@ -356,8 +374,36 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         }
     }
 
+    private void cheatInput(boolean open){
+        if(isDestroyed()||isFinishing()||cheatOverlayOpen==open)return;
+        cheatOverlayOpen=open;cheatPad.reset();
+        inputSuspended=!hasWindowFocus();
+        if(controllers!=null)controllers.clear(!foreground||inputSuspended);
+        refreshVirtualController();showMenuButton();updateKeyboard();
+    }
+    private void refreshCheatShortcut(){
+        if(cheatShortcut==null)return;
+        cheatShortcut.setVisibility(foreground&&pageReady&&menu==null?View.VISIBLE:View.GONE);
+        FrameLayout.LayoutParams slot=(FrameLayout.LayoutParams)cheatShortcut.getLayoutParams();
+        int position=Gravity.TOP|(cheatOverlayOpen?Gravity.START:Gravity.END);
+        if(slot.gravity!=position){
+            slot.gravity=position;slot.setMarginStart(cheatOverlayOpen?Ui.dp(this,8):0);
+            slot.setMarginEnd(cheatOverlayOpen?0:Ui.dp(this,124));cheatShortcut.setLayoutParams(slot);
+        }
+        cheatShortcut.setImageResource(cheatOverlayOpen?R.drawable.ic_back:R.drawable.ic_cheat_shortcut);
+        cheatShortcut.setContentDescription(getString(cheatOverlayOpen?R.string.close:R.string.cheats_title));
+    }
     private void updateKeyboard() {
         if (keyboard == null) return;
+        if(cheatOverlayOpen){
+            keyboard.clear();
+            if(controllers!=null&&foreground&&menu==null&&!inputSuspended){
+                String action=cheatPad.update(controllers.axis(0),controllers.axis(1),controllers.button(12)>.5f,controllers.button(13)>.5f,
+                    controllers.button(14)>.5f,controllers.button(15)>.5f,controllers.button(0)>.5f,controllers.button(1)>.5f);
+                if(action!=null){if(server!=null)server.command("cheat-control:"+action);}
+            }
+            return;
+        }
         if (session != null && pageReady && foreground && menu == null && !inputSuspended && controllers.keyboardMode())
             keyboard.update(controllers.keyboardKeys());
         else keyboard.clear();
@@ -368,8 +414,8 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (virtualControls != null) {
             virtualControls.setGameId(source != null ? source.id : null);
             virtualControls.reloadLayout();
-            boolean focus=foreground&&menu==null&&(deliveredToGame||hasWindowFocus());
-            boolean show=quickTouch!=null&&quickTouch.show(true,VirtualControllerSettings.enabled(this),focus);
+            boolean focus=foreground&&menu==null&&!cheatOverlayOpen&&(deliveredToGame||hasWindowFocus());
+            boolean show=quickTouch!=null&&quickTouch.show(!cheatOverlayOpen,VirtualControllerSettings.enabled(this),focus);
             virtualControls.configure(show,focus);
         }
     }
@@ -417,7 +463,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         });
     }
     private void openCheatEngine(){
-        if(server!=null)server.command("cheat-engine-open");
+        if(server!=null&&pageReady&&cheats!=null&&!cheatOverlayOpen&&menu==null)server.command("cheat-engine-open");
     }
     private void openMenu() {
         if (menu != null || source == null || session == null) return;
@@ -431,7 +477,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         settings.addView(DisplayRate.checkbox(this));
         if(dialogue!=null)settings.addView(Ui.button(this,getString(R.string.dialogue_title),()->{menu.dismiss();dialogue.open();}));
         if(hint!=null)settings.addView(Ui.button(this,R.string.hint_title,()->{menu.dismiss();hint.show();}));
-        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();openCheatEngine();}));
+        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();menuHandler.post(()->{recoverInput(true);openCheatEngine();});}));
         settings.addView(DualScreenOptions.controls(this, Library.get(this, source.id), () -> {}));
         menu = Ui.menuDialog(this, source.title + " · GeckoView", items, settings, (d, n) -> {
             if (n == 1) startActivity(new Intent(this, ControllerActivity.class).putExtra("game",source.id));
@@ -443,7 +489,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
         });
         menu.setOnDismissListener(d -> { menu = null; menuHandler.post(()->recoverInput(false)); });
-        menu.show();
+        menu.show();refreshCheatShortcut();
     }
 
     /** gecko-host.js posted the collected saves (HTTP thread). */

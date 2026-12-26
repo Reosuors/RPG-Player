@@ -6,6 +6,7 @@
     if (window.PadPortHost) return;
     let snapshot = '{"revision":0,"paused":false,"pads":[]}';
     const post = (name, body) => fetch('__padport__/' + name, {method: 'POST', body: body == null ? '' : String(body)}).catch(() => {});
+    let cheatNotice=Promise.resolve();
     const events = new EventSource('__padport__/events');
     events.onopen = () => post('dialogue-ready','');
     events.onmessage = e => { snapshot = e.data; };
@@ -19,6 +20,7 @@
         else if (command === 'exportSaves') pad.exportSaves();
         else if (command.startsWith('hint:')) window.PadPortStageHint?.send(command.slice(5));
         else if (command === 'cheat-engine-open') window.PadPortAdvancedCheats?.open();
+        else if (command.startsWith('cheat-control:')) window.PadPortAdvancedCheats?.navigate(command.slice(14));
         else if (command === 'cheat-engine-back') window.PadPortAdvancedCheats?.back();
         else if (command.startsWith('cheat-request:')) window.PadPortLocalCheats?.message(command.slice(14));
         else if (command.startsWith('cheat:')) window.PadPortLocalCheats?.run(command.slice(6));
@@ -38,7 +40,7 @@
         exportReady: payload => post('export', payload),
         autoControls: message => post('auto-controls',message),
         hintReply: payload => post('hint-reply', payload),
-        cheatOverlay: open => post('cheat-overlay',open?'1':'0'),
+        cheatOverlay: open => {cheatNotice=cheatNotice.then(()=>post('cheat-overlay',open?'1':'0'));return cheatNotice;},
         cheatBackupExport: () => post('cheat-backup-export',''),
         cheatBackup: payload => fetch('__padport__/cheat-backup',{method:'POST',body:payload}).then(r=>r.ok?r.text():'io-error'),
         cheatReply: payload => post('cheat-reply', payload),

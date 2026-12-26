@@ -347,20 +347,70 @@
             body.append(edits,presetPanel(),journal);
         }
     }
+    const controlSelector='button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)';
+    function controls(){return [...(ui.querySelector('.veil')||ui).querySelectorAll(controlSelector)].filter(e=>e.getClientRects().length);}
+    function focusControl(node){
+        ui.querySelector('[data-menu-focus]')?.removeAttribute('data-menu-focus');
+        if(!node)return;node.setAttribute('data-menu-focus','');node.focus({preventScroll:true});node.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    function navigate(action){
+        if(!host)return false;
+        if(action==='back')return back();
+        const targets=controls();if(!targets.length)return false;
+        const current=host.shadowRoot.activeElement;
+        if(!targets.includes(current)){focusControl(ui.querySelector('nav [aria-pressed=true]')&& !ui.querySelector('.veil')?ui.querySelector('nav [aria-pressed=true]'):targets[0]);return true;}
+        if(action==='ok'){
+            if(current.matches('button,[type=checkbox]'))current.click();
+            if(host&&!controls().includes(host.shadowRoot.activeElement))focusControl(ui.querySelector('nav [aria-pressed=true]')||controls()[0]);
+            return true;
+        }
+        if(action==='next'||action==='prev'){focusControl(targets[(targets.indexOf(current)+targets.length+(action==='next'?1:-1))%targets.length]);return true;}
+        if(!['up','down','left','right'].includes(action))return false;
+        if((action==='left'||action==='right')&&current.matches('select')){
+            const next=current.selectedIndex+(action==='left'?-1:1);
+            if(next>=0&&next<current.options.length){current.selectedIndex=next;current.dispatchEvent(new Event('change',{bubbles:true}));}return true;
+        }
+        if((action==='left'||action==='right')&&current.matches('input[type=range]')){
+            if(action==='left')current.stepDown();else current.stepUp();current.dispatchEvent(new Event('input',{bubbles:true}));return true;
+        }
+        const center=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];};
+        const [x,y]=center(current), horizontal=action==='left'||action==='right', direction=action==='up'||action==='left'?-1:1;
+        let best=null, score=Infinity;
+        for(const target of targets){
+            if(target===current)continue;const [a,b]=center(target), primary=(horizontal?a-x:b-y)*direction, cross=Math.abs(horizontal?b-y:a-x);
+            if(primary<7)continue;const value=primary+cross*3;
+            if(value<score){best=target;score=value;}
+        }
+        if(best)focusControl(best);return true;
+    }
     function keys(event){
         if(!host)return;
-        if(event.type==='keydown'&&event.key==='Escape'){
-            event.preventDefault();const modal=ui.querySelector('.veil');if(modal)modal.remove();else close();
-        }
-        event.stopImmediatePropagation();
+        // The window capture listener blocks game handlers without disabling text entry defaults.
+        event.stopImmediatePropagation();if(event.type!=='keydown')return;
+        const k=event.key, current=host.shadowRoot.activeElement;
+        if(k==='Escape'){event.preventDefault();if(!event.repeat)navigate('back');return;}
+        if(k==='Tab'){event.preventDefault();navigate(event.shiftKey?'prev':'next');return;}
+        if(current?.matches('select,textarea,input:not([type=checkbox]):not([type=range])'))return;
+        const action={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',' ':'ok'}[k];
+        if(action){event.preventDefault();if(action!=='ok'||!event.repeat)navigate(action);}
     }
-    function close(){if(!host)return;host.remove();host=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
-        window.PadPortHost?.cheatOverlay?.(false);triggerFocus?.focus?.();window.PadPort?.resume?.();}
+    function close(){
+        if(!host)return;
+        host.remove();host=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
+        try{window.PadPortHost?.cheatOverlay?.(false);}catch(_){}
+        try{triggerFocus?.focus?.({preventScroll:true});}catch(_){}
+        window.PadPort?.resume?.();
+    }
     function back(){const modal=ui?.querySelector('.veil');if(host&&modal){modal.remove();return true;}if(!host)return false;close();return true;}
     function open(){
         if(host)return true;if(!document.body)return false;
         window.PadPort?.pause?.();triggerFocus=document.activeElement;active='home';
-        host=element('div');host.id='padport-cheat-engine';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
+        host=element('div');
+        // Stop at the overlay boundary, without preventDefault: stock MV/MZ document touch handlers suppress synthesized clicks.
+        for(const type of ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointermove','pointerup','pointercancel','mousedown','mousemove','mouseup','click','dblclick','contextmenu','wheel'])
+            host.addEventListener(type,event=>event.stopPropagation());
+        host.id='padport-cheat-engine';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
+        host.addEventListener('pointerdown',()=>ui.querySelector('[data-menu-focus]')?.removeAttribute('data-menu-focus'));
         const shadow=host.attachShadow({mode:'open'}), style=element('style',STYLES);shadow.append(style);
         ui=element('section',null,'shell');ui.tabIndex=-1;ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
         const title=element('header'), name=element('h2');name.append(element('bdi',limited(config.title,90)),element('span',' | '+t('Cheat center','مركز الغش')));
@@ -406,6 +456,8 @@
     @media(orientation:portrait){.shell,.shell[data-view=relations]{width:96vw;height:91vh;font-size:13px;transform:none}nav button,.card button,footer button{min-height:38px}.interior{grid-template-columns:24% minmax(0,1fr)}.cards,.relationcols{grid-template-columns:1fr}.modegrid{grid-template-columns:1fr}footer{grid-template-columns:auto 1fr auto}nav button{gap:.28em}}
     @media(orientation:landscape) and (max-height:450px){.shell,.shell[data-view=relations]{height:91vh;width:83vw;transform:none}h2{font-size:1.4em}.interior{padding:.35em .5em;gap:.35em}.cards{gap:.34em}.card{gap:.17em;padding:.36em}.shell{font-size:clamp(9px,1.28vw,15px)}footer{padding:.31em .55em}.mode{min-height:1.75em}button{min-height:2.15em}}
     /* Reference skin. Layout ratios are matched in landscape; narrow screens keep their accessible reflow. */
+    button,input,select{touch-action:manipulation}
+    [data-menu-focus]:focus{outline:2px solid #edafff;outline-offset:-2px}
     :host{background:transparent;color:#f7edff}
     .shell{background:radial-gradient(ellipse at 28% 2%,#241641 0%,#191230 44%,#16102b 100%);border-color:#ac78e4;box-shadow:0 0 .2em .12em #986bc9,0 0 .9em #6122a18a,inset 0 0 .8em #603e90;border-radius:1.45em}
     .shell[data-view=relations]{background:radial-gradient(ellipse at 47% 8%,#210b48 0,#140831 51%,#13082e 100%);border-color:#c475f8;box-shadow:0 0 .24em .13em #9f50dd,0 0 .8em #7330aeb0,inset 0 0 .8em #6328a0}
@@ -469,5 +521,5 @@
       .rel-banner>small{white-space:nowrap}.rel-row .rel-edit{font-size:.96em;padding:.54em .77em}.rel-value{min-width:4.7em}
     }
     `;
-    window.PadPortAdvancedCheats=Object.freeze({open,close,back,active:()=>!!host});
+    window.PadPortAdvancedCheats=Object.freeze({open,close,back,navigate,active:()=>!!host});
 })();
