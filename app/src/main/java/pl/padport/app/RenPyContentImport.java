@@ -24,6 +24,13 @@ import java.util.zip.ZipOutputStream;
 /** Pure content staging for a separate, pinned WASM interpreter. Never executes an imported host program. */
 final class RenPyContentImport {
     enum Layout { DESKTOP, ANDROID_ASSETS }
+    enum TrustedRuntime {
+        RENPY_8_6_2(8,6,2), RENPY_8_5_3(8,5,3);
+        final Pattern version;
+        TrustedRuntime(int major,int minor,int patch){
+            version=Pattern.compile("\\(\\s*"+major+"\\s*,\\s*"+minor+"\\s*,\\s*"+patch+"\\s*\\)");
+        }
+    }
     record Entry(String name, long bytes) {}
     interface Source {
         Collection<Entry> entries();
@@ -34,7 +41,6 @@ final class RenPyContentImport {
     static final long GAME_LIMIT=96L*1024*1024;
     private static final long RUNTIME_LIMIT=24L*1024*1024;
     private static final int MAX_GAME_MEMBERS=4000, MAX_INDEX=26000;
-    private static final Pattern VERSION=Pattern.compile("\\(\\s*8\\s*,\\s*6\\s*,\\s*2\\s*\\)");
     private static final Pattern DRIVE=Pattern.compile("[a-zA-Z]:.*");
     private static final Set<String> TYPES=Set.of("rpyc","rpym","rpymc","rpa","png","jpg","jpeg","webp","avif","bmp","gif","svg","ico",
         "mp3","mp4","m4a","ogg","oga","opus","wav","flac","webm","ogv","ttf","otf","ttc","woff","woff2","txt","json","csv");
@@ -43,10 +49,16 @@ final class RenPyContentImport {
 
     /** Desktop source must already be rooted at the game distribution; APK source is its untouched ZIP index. */
     static boolean supportedVersion(byte[] raw){
-        return raw.length<=64&&VERSION.matcher(new String(raw,StandardCharsets.US_ASCII).trim()).matches();
+        return supportedVersion(raw,TrustedRuntime.RENPY_8_6_2);
+    }
+    static boolean supportedVersion(byte[] raw,TrustedRuntime runtime){
+        return raw.length<=64&&runtime.version.matcher(new String(raw,StandardCharsets.US_ASCII).trim()).matches();
     }
 
     static Plan inspect(Source source,Layout layout)throws IOException {
+        return inspect(source,layout,TrustedRuntime.RENPY_8_6_2);
+    }
+    static Plan inspect(Source source,Layout layout,TrustedRuntime runtime)throws IOException {
         Collection<Entry> entries=source.entries();
         if(entries.size()>MAX_INDEX)throw new IOException("Too many entries");
         String marker=layout==Layout.DESKTOP?"game/script_version.txt":"assets/x-game/x-script_version.txt";
@@ -83,7 +95,7 @@ final class RenPyContentImport {
                 if(n==0)throw new IOException("Version read stalled");
                 len+=n;
             }
-            if(!supportedVersion(java.util.Arrays.copyOf(head,len)))throw new IOException("Ren'Py runtime version does not match");
+            if(!supportedVersion(java.util.Arrays.copyOf(head,len),runtime))throw new IOException("Ren'Py runtime version does not match");
         }
         return new Plan(layout,Collections.unmodifiableList(game),used);
     }
@@ -115,7 +127,10 @@ final class RenPyContentImport {
 
     /** pinnedDigest must come from an app-owned engine manifest, not the selected archive. Output must be app-private. */
     static void stage(Source source,Layout layout,Path trustedBootstrap,byte[] pinnedDigest,Path output)throws IOException {
-        Plan plan=inspect(source,layout);
+        stage(source,layout,TrustedRuntime.RENPY_8_6_2,trustedBootstrap,pinnedDigest,output);
+    }
+    static void stage(Source source,Layout layout,TrustedRuntime engine,Path trustedBootstrap,byte[] pinnedDigest,Path output)throws IOException {
+        Plan plan=inspect(source,layout,engine);
         checkBootstrap(trustedBootstrap,pinnedDigest);
         Path temp=Files.createTempFile(output.toAbsolutePath().getParent(),"renpy-staging-",".zip");
         try{

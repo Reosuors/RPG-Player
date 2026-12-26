@@ -64,6 +64,21 @@ public final class RenPyContentImportTest {
             assertTrue(game.read.stream().allMatch(x->layout==DESKTOP?x.startsWith("game/"):x.startsWith("assets/x-game/")));
         }
     }
+    @Test public void selectsOnlyTheExplicitlyMatchingTrustedRuntime()throws Exception {
+        var legacy=RenPyContentImport.TrustedRuntime.RENPY_8_5_3;
+        Game matching=apk().put("assets/x-game/x-script_version.txt","(8, 5, 3)");
+        Path runner=engine(false),out=work.getRoot().toPath().resolve("game.zip");
+        byte[] pinned=hash(runner);
+        assertThrows(IOException.class,()->RenPyContentImport.stage(matching,APK,runner,pinned,out));
+        assertFalse(Files.exists(out));
+        assertThrows(IOException.class,()->RenPyContentImport.inspect(apk(),APK,legacy));
+        assertThrows(IOException.class,()->RenPyContentImport.inspect(apk().put("assets/x-game/x-script_version.txt","(8, 5, 2)"),APK,legacy));
+        RenPyContentImport.stage(matching,APK,legacy,runner,pinned,out);
+        try(var z=new ZipFile(out.toFile())){
+            assertNotNull(z.getEntry("game/script.rpyc"));
+            assertNull(z.getEntry("classes.dex"));
+        }
+    }
     @Test public void rejectsUnknownLegacyAndOversize()throws Exception {
         assertThrows(IOException.class,()->RenPyContentImport.inspect(desktop().put("game/script_version.txt","(7, 4, 11)"),DESKTOP));
         assertThrows(IOException.class,()->RenPyContentImport.inspect(apk().put("assets/x-game/x-script_version.txt","(8, 6, 1)"),APK));
