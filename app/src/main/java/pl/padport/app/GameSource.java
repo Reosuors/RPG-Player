@@ -22,7 +22,7 @@ final class GameSource {
     final Uri tree;
     final String id;
     final String rootDocumentId;
-    String title,engine,prefix="";
+    String title,engine,prefix="",webEntry="index.html";
     /** RPG Maker XP/VX/VX Ace (RGSS): executable base name and RGSS version; null/0 for MV/MZ. */
     String exec;
     int rgss;
@@ -83,7 +83,7 @@ final class GameSource {
         if(caseIndex.containsKey(lower))caseIndex.put(lower,"");else caseIndex.put(lower,path);
     }
     void identify() throws Exception {
-        prefix="";exec=null;rgss=0;
+        prefix="";webEntry="index.html";exec=null;rgss=0;
         String rootEngine=webEngine(""), alternateEngine=webEngine("www/");
         if(rootEngine==null&&alternateEngine==null) {
             if (hasClassicHeader("RPG_RT.ldb", "LcfDataBase") && hasClassicHeader("RPG_RT.lmt", "LcfMapTree")) {
@@ -101,6 +101,7 @@ final class GameSource {
                 return;
             }
         }
+        if(rootEngine==null&&alternateEngine==null&&identifyTwine())return;
         if(rootEngine==null&&alternateEngine==null)throw new IOException(AppLanguage.text(context,
             find("index.html")==null&&find("www/index.html")==null?R.string.index_missing:R.string.unsupported_engine));
         prefix=rootEngine!=null?"":"www/";engine=rootEngine!=null?rootEngine:alternateEngine;
@@ -108,6 +109,25 @@ final class GameSource {
         title=system.optString("gameTitle","RPG Maker "+engine);
         if(title.trim().isEmpty()) title="RPG Maker "+engine;
     }
+    boolean identifyTwine() throws IOException {
+        String entry=null, rawTitle=null;
+        List<String> candidates=entries.keySet().stream().filter(TwineExport::filename).sorted().limit(17).collect(java.util.stream.Collectors.toList());
+        if(candidates.size()>16)return false;
+        for(String path:candidates){
+            Entry file=entries.get(path);
+            if(file.size()==0||file.size()>TwineExport.HTML_LIMIT)continue;
+            String detected=TwineExport.title(new String(head(path,TwineExport.PROBE_LIMIT),StandardCharsets.UTF_8));
+            if(detected==null)continue;
+            if(entry!=null)throw new IOException(AppLanguage.text(context,R.string.vn_one_story));
+            entry=path;rawTitle=detected;
+        }
+        if(entry==null)return false;
+        engine=TwineExport.ENGINE;webEntry=entry;
+        title=android.text.Html.fromHtml(rawTitle,android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim();
+        if(title.isEmpty())title=entry.substring(0,entry.length()-5);
+        return true;
+    }
+    boolean isTwine(){return TwineExport.ENGINE.equals(engine);}
     String webEngine(String path){
         if(find(path+"index.html")==null||find(path+"data/System.json")==null)return null;
         return find(path+"js/rmmz_core.js")!=null?"MZ":find(path+"js/rpg_core.js")!=null?"MV":null;
@@ -182,6 +202,7 @@ final class GameSource {
     JSONObject metadata() throws Exception {
         JSONObject result=new JSONObject().put("id",id).put("uri",tree.toString()).put("title",title).put("engine",engine).put("prefix",prefix);
         if(!rootDocumentId.equals(DocumentsContract.getTreeDocumentId(tree)))result.put("rootDocumentId",rootDocumentId);
+        if(isTwine())result.put("webEntry",webEntry);
         if(exec!=null) result.put("exec",exec).put("rgss",rgss);
         return result;
     }
@@ -230,6 +251,7 @@ final class GameSource {
         JSONObject index;
         try(InputStream in=new FileInputStream(s.indexFile())) {index=new JSONObject(new String(readBounded(c,in,32*1024*1024),StandardCharsets.UTF_8));}
         s.title=index.getString("title");s.engine=index.getString("engine");s.prefix=index.getString("prefix");
+        if(s.isTwine()){s.webEntry=index.getString("webEntry");if(!TwineExport.filename(s.webEntry))throw new IOException("Invalid story entry");}
         s.exec=index.has("exec")?index.getString("exec"):null;s.rgss=index.optInt("rgss",0);
         JSONArray files=index.getJSONArray("files");
         for(int i=0;i<files.length();i++) {
@@ -237,7 +259,7 @@ final class GameSource {
             s.recordEntry(path,new Entry(entry.getString(1),entry.getLong(2)));
         }
         // Fail early for revoked folder permissions, instead of leaving a black screen.
-        try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":"index.html")) { }
+        try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":s.webEntry)) { }
         return s;
     }
 }

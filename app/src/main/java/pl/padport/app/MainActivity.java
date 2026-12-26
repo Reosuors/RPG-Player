@@ -295,7 +295,7 @@ public class MainActivity extends LocalizedActivity {
                     scanning=false;
                     if(result.hits().size()==1&&result.hits().get(0).document().equals(rootId)){
                         // Only the existing single-game cleanup flow can retain write access.
-                        if(mayWrite)try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
+                        if(mayWrite&&!TwineExport.ENGINE.equals(result.hits().get(0).engine()))try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
                         catch(SecurityException ignored){}
                         scanOne(uri,null);
                     }else{
@@ -390,7 +390,7 @@ public class MainActivity extends LocalizedActivity {
                 GameSource source=existing==null?new GameSource(this,uri):GameSource.forRecord(this,existing);
                 source.scan();JSONObject record=source.metadata();
                 try{ArtworkStore.invalidateAutomatic(getApplicationContext(),source.id);}catch(Exception e){Log.w("PadPort","Unable to refresh thumbnail",e);}
-                PcRuntimeFiles.Result pcFiles=!source.isClassic()&&writable(source.tree)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
+                PcRuntimeFiles.Result pcFiles=!source.isClassic()&&!source.isTwine()&&writable(source.tree)?PcRuntimeFiles.find(source.sizes(),source.isRgss()):null;
                 runOnUiThread(()->{
                     if(isDestroyed()) return;
                     scanning=false;

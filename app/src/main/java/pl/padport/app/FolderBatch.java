@@ -33,7 +33,8 @@ final class FolderBatch implements GameCollection.Tree {
     public GameCollection.Hit identify(String id,String label,List<GameCollection.Child> root) throws Exception {
         GameCollection.Child nested=dir(root,"www");
         boolean rootHtml=file(root,"index.html"), legacy=hasLegacyMarker(root);
-        if(nested==null&&!rootHtml&&!legacy)return null;
+        boolean twine=root.stream().anyMatch(child->!child.directory()&&TwineExport.filename(child.name()));
+        if(nested==null&&!rootHtml&&!legacy&&!twine)return null;
         GameSource source=new GameSource(context,tree,id);
         record(source,"",root);
         if(rootHtml||legacy)loadMarkerChildren(source,"",root,rootHtml,legacy);
@@ -44,8 +45,9 @@ final class FolderBatch implements GameCollection.Tree {
                 loadMarkerChildren(source,"www/",files,true,false);
             }
         }
-        if(!legacy&&source.webEngine("")==null&&source.webEngine("www/")==null)return null;
-        source.identify();
+        if(!legacy&&source.webEngine("")==null&&source.webEngine("www/")==null){
+            if(!twine||!source.identifyTwine())return null;
+        }else source.identify();
         String alias=nested!=null&&source.prefix.equals("www/")?new GameSource(context,tree,nested.id()).id:"";
         return new GameCollection.Hit(id,source.id,alias,source.title,source.engine,label);
     }

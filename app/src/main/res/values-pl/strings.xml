@@ -107,7 +107,7 @@
     <string name="controller_idle">Podłącz pad i naciśnij przycisk.</string>
     <string name="axis_event">%1$s · osie %2$s · hat %3$s, %4$s</string>
     <string name="folder_read_error">Nie można odczytać folderu gry.</string>
-    <string name="index_missing">Nie znaleziono gry. Wybierz folder z index.html lub www (MV/MZ) albo z Game.ini (XP/VX/VX Ace).</string>
+    <string name="index_missing">Nie znaleziono gry. Wybierz folder z index.html lub www (MV/MZ) albo z Game.ini (XP/VX/VX Ace). Dla Twine wybierz folder zawierający jeden opublikowany plik HTML SugarCube 2.37.</string>
     <string name="unsupported_engine">Ten folder nie zawiera gry RPG Maker MV/MZ/XP/VX/VX Ace.</string>
     <string name="engine_gecko_option">Używaj GeckoView (silnik 64-bitowy)</string>
     <string name="engine_gecko_hint">Zalecane: więcej pamięci dla dużych gier. Wyłącz, aby zamiast tego używać Android System WebView. Ustawienie jest zapamiętywane dla tej gry.</string>
@@ -327,4 +327,19 @@
     <string name="dialogue_work_game">Przygotowywanie gry %1$d z %2$d…</string>
     <string name="dialogue_work_game_detail">Gra %1$d z %2$d: sprawdzono %3$d z %4$d obsługiwanych fragmentów</string>
     <string name="dialogue_work_finished">Przygotowane gry: %1$d. Częściowo gotowe lub niegotowe: %2$d. Pominięte nieobsługiwane wpisy: %3$d.</string>
+    <string name="vn_previous">Wstecz</string>
+    <string name="vn_next">Dalej</string>
+    <string name="vn_saves">Zapisy</string>
+    <string name="vn_translate">Arabski</string>
+    <string name="vn_original">Oryginał</string>
+    <string name="vn_loading">Chwila…</string>
+    <string name="vn_options">Opcje czytania</string>
+    <string name="vn_larger">Większy tekst</string>
+    <string name="vn_smaller">Mniejszy tekst</string>
+    <string name="vn_normal">Domyślny rozmiar</string>
+    <string name="vn_exit">Wróć do biblioteki</string>
+    <string name="vn_control_unavailable">Ta opcja nie jest teraz dostępna w tej historii.</string>
+    <string name="vn_open_failed">Nie udało się otworzyć historii. Sprawdź, czy w wybranym folderze jest plik HTML wyeksportowany z Twine 2 w formacie SugarCube 2.37.</string>
+    <string name="vn_one_story">W każdym folderze zostaw jeden plik historii Twine.</string>
+    <string name="vn_translation_help">Tłumacz widoczny angielski tekst i wybory na arabski na tym urządzeniu. Historia nadal działa w trakcie tłumaczenia.</string>
 </resources>
