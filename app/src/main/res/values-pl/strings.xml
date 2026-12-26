@@ -344,4 +344,7 @@
     <string name="vn_translation_help">Tłumacz widoczny angielski tekst i wybory na arabski na tym urządzeniu. Historia nadal działa w trakcie tłumaczenia.</string>
     <string name="vn_renpy_size">Ten eksport Ren’Py Web jest za duży (limit game.zip: 128 MiB).</string>
     <string name="vn_renpy_open_failed">Nie udało się otworzyć eksportu Ren’Py Web. Zachowaj wszystkie rozpakowane pliki w wybranym folderze. To nie obsługuje gier na komputer ani plików APK.</string>
+    <string name="vn_renpy_desktop_content">Ten folder nie zawiera obsługiwanej gry komputerowej Ren’Py 8.6.2 albo pliki gry przekraczają 96 MiB.</string>
+    <string name="vn_renpy_desktop_runner">Ta wersja nie zawiera środowiska uruchomieniowego gier komputerowych Ren’Py.</string>
+    <string name="vn_renpy_desktop_failed">Nie można otworzyć gry komputerowej Ren’Py. Wybierz rozpakowany folder z plikiem EXE i podfolderem game. Ta wersja obsługuje zgodne gry Ren’Py 8.6.2 do 96 MiB, ale nie pliki APK.</string>
 </resources>

@@ -21,3 +21,6 @@ app/src/main/jniLibs/
 
 # Verified Android ONNX Runtime artifact, made by tools/fetch_dialogue_runtime.py
 app/libs/onnxruntime-android-1.22.0.aar
+
+# Ren'Py desktop runner generated from pinned official archives; no games here.
+app/src/main/assets/renpy-desktop-runtime/

@@ -343,5 +343,8 @@
     <string name="vn_one_story">ضع ملف قصة Twine واحداً في كل مجلد لعبة.</string>
     <string name="vn_translation_help">ترجم نص القصة وخياراتها الظاهرة من الإنجليزية إلى العربية على جهازك. يمكنك متابعة اللعب أثناء الترجمة.</string>
     <string name="vn_renpy_size">نسخة Ren’Py للويب أكبر من الحد المتاح (128 ميبيبايت لملف game.zip).</string>
-    <string name="vn_renpy_open_failed">تعذّر فتح نسخة Ren’Py للويب. خَلّي كل الملفات بعد فك الضغط في المجلد المحدد. نسخ الكمبيوتر وملفات APK غير مدعومة هون.</string>
+    <string name="vn_renpy_open_failed">تعذّر فتح نسخة Ren’Py للويب. خَلّي كل الملفات بعد فك الضغط في المجلد المحدد.</string>
+    <string name="vn_renpy_desktop_content">هذا المجلد لا يحتوي على لعبة كمبيوتر متوافقة مع Ren’Py 8.6.2، أو أن ملفات اللعبة أكبر من 96 ميبيبايت.</string>
+    <string name="vn_renpy_desktop_runner">هذه النسخة لا تتضمن مشغّل ألعاب Ren’Py للكمبيوتر.</string>
+    <string name="vn_renpy_desktop_failed">تعذّر فتح لعبة Ren’Py للكمبيوتر. اختَر المجلد المفكوك اللي فيه ملف EXE ومجلد game. هذه النسخة تدعم ملفات الألعاب المتوافقة مع Ren’Py 8.6.2 حتى 96 ميبيبايت، وما بتشغّل ملفات APK.</string>
 </resources>

@@ -28,6 +28,9 @@ final class GameSource {
     int rgss;
     volatile FolderSaves.Candidate autoFolderSaves;
     boolean manualFolderSaves; // activity thread only
+    static final String RENPY_DESKTOP="Ren'Py Desktop";
+    static final String RENPY_MARKER="game/script_version.txt";
+    private static final int MAX_DOCUMENTS=26000;
     static final String CLASSIC = "2000/2003";
     final Map<String,Entry> entries=new LinkedHashMap<>();
     final Map<String,String> caseIndex=new HashMap<>();
@@ -57,7 +60,9 @@ final class GameSource {
         ArrayDeque<Dir> queue=new ArrayDeque<>();
         queue.add(new Dir(rootDocumentId,""));
         Set<String> visited=new HashSet<>();
+        int count=0;
         while(!queue.isEmpty()) {
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
             Dir dir=queue.remove();
             if(!visited.add(dir.id())) continue;
             Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,dir.id());
@@ -67,9 +72,12 @@ final class GameSource {
                 if(cursor==null) throw new IOException(AppLanguage.text(context,R.string.folder_read_error));
                 while(cursor.moveToNext()) {
                     String doc=cursor.getString(0), name=cursor.getString(1), type=cursor.getString(2);
+                    if(++count>MAX_DOCUMENTS)throw new IOException(AppLanguage.text(context,R.string.batch_limit));
+                    if(doc==null||name==null||name.isBlank()||name.contains("/")||name.contains("\\")||name.equals(".")||name.equals(".."))continue;
                     String path=dir.path()+name;
                     if(DocumentsContract.Document.MIME_TYPE_DIR.equals(type)) queue.add(new Dir(doc,path+"/"));
                     else {
+                        if(entries.containsKey(path))throw new IOException("Duplicate folder entry");
                         recordEntry(path,new Entry(doc,cursor.isNull(3)?-1:cursor.getLong(3)));
                     }
                 }
@@ -101,7 +109,7 @@ final class GameSource {
                 return;
             }
         }
-        if(rootEngine==null&&alternateEngine==null&&(identifyRenPyWeb()||identifyTwine()))return;
+        if(rootEngine==null&&alternateEngine==null&&(identifyRenPyWeb()||identifyRenPyDesktop(false)||identifyTwine()))return;
         if(rootEngine==null&&alternateEngine==null)throw new IOException(AppLanguage.text(context,
             find("index.html")==null&&find("www/index.html")==null?R.string.index_missing:R.string.unsupported_engine));
         prefix=rootEngine!=null?"":"www/";engine=rootEngine!=null?rootEngine:alternateEngine;
@@ -122,7 +130,35 @@ final class GameSource {
         return true;
     }
     boolean isRenPyWeb(){return RenPyWebExport.ENGINE.equals(engine);}
-    boolean isVisualNovel(){return isTwine()||isRenPyWeb();}
+    boolean isRenPyDesktop(){return RENPY_DESKTOP.equals(engine);}
+    boolean isRenPy(){return isRenPyWeb()||isRenPyDesktop();}
+    boolean isVisualNovel(){return isTwine()||isRenPy();}
+    boolean identifyRenPyDesktop(boolean shallow) throws IOException {
+        if(!entries.containsKey(RENPY_MARKER)||!entries.keySet().stream().anyMatch(GameSource::desktopExe))return false;
+        if(shallow){if(!RenPyContentImport.supportedVersion(head(RENPY_MARKER,65)))return false;}
+        else try{RenPyContentImport.inspect(desktopSource(),RenPyContentImport.Layout.DESKTOP);}
+        catch(IOException invalid){throw new IOException(AppLanguage.text(context,R.string.vn_renpy_desktop_content),invalid);}
+        if(!RenPyDesktopRunner.available(context))throw new IOException(AppLanguage.text(context,R.string.vn_renpy_desktop_runner));
+        engine=RENPY_DESKTOP;webEntry="index.html";
+        String name=folderName(context.getContentResolver());
+        title=name==null||name.trim().isEmpty()?engine:name.trim();
+        return true;
+    }
+    static boolean desktopExe(String name){return !name.contains("/")&&name.toLowerCase(Locale.ROOT).endsWith(".exe");}
+    RenPyContentImport.Source desktopSource(){
+        var items=new ArrayList<RenPyContentImport.Entry>();
+        for(var e:entries.entrySet())if(e.getKey().startsWith("game/")||desktopExe(e.getKey()))
+            items.add(new RenPyContentImport.Entry(e.getKey(),e.getValue().size()));
+        return new RenPyContentImport.Source(){
+            public Collection<RenPyContentImport.Entry> entries(){return items;}
+            public InputStream open(String exact)throws IOException{
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+                Entry e=GameSource.this.entries.get(exact);
+                if(e==null)throw new FileNotFoundException(exact);
+                return openDocument(e,exact);
+            }
+        };
+    }
     boolean identifyTwine() throws IOException {
         String entry=null, rawTitle=null;
         List<String> candidates=entries.keySet().stream().filter(TwineExport::filename).sorted().limit(17).collect(java.util.stream.Collectors.toList());
@@ -186,6 +222,9 @@ final class GameSource {
     InputStream open(String relative) throws IOException {
         Entry entry=entry(relative);
         if(entry==null) throw new FileNotFoundException(relative);
+        return openDocument(entry,relative);
+    }
+    private InputStream openDocument(Entry entry,String relative)throws IOException{
         InputStream stream=context.getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree,entry.documentId()));
         if(stream==null) throw new IOException(AppLanguage.text(context,R.string.file_open_error,relative));
         return stream;
@@ -273,7 +312,7 @@ final class GameSource {
             s.recordEntry(path,new Entry(entry.getString(1),entry.getLong(2)));
         }
         // Fail early for revoked folder permissions, instead of leaving a black screen.
-        try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":s.webEntry)) { }
+        try(InputStream ignored=s.open(s.isClassic()?"RPG_RT.ldb":s.isRgss()?s.exec+".ini":s.isRenPyDesktop()?RENPY_MARKER:s.webEntry)) { }
         return s;
     }
 }

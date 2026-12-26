@@ -344,5 +344,8 @@
     <string name="vn_one_story">Keep one Twine story export in each game folder.</string>
     <string name="vn_translation_help">Translate visible English story text and choices to Arabic on this device. The game remains playable while text is translated.</string>
     <string name="vn_renpy_size">This Ren’Py Web export is too large for this version (game.zip limit: 128 MiB).</string>
-    <string name="vn_renpy_open_failed">This Ren’Py Web export could not open. Keep all its extracted files in the selected folder. Desktop games and Android APKs are not supported here.</string>
+    <string name="vn_renpy_open_failed">This Ren’Py Web export could not open. Keep all its extracted files in the selected folder.</string>
+    <string name="vn_renpy_desktop_content">This folder is not a supported Ren’Py 8.6.2 desktop game, or exceeds 96 MiB of game files.</string>
+    <string name="vn_renpy_desktop_runner">This build does not include the Ren’Py desktop runner.</string>
+    <string name="vn_renpy_desktop_failed">This Ren’Py desktop game could not open. Select the extracted folder containing the EXE and game subfolder. This build supports compatible Ren’Py 8.6.2 content up to 96 MiB, not Android APK files.</string>
 </resources>

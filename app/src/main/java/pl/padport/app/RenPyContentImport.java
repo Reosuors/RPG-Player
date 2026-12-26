@@ -42,6 +42,10 @@ final class RenPyContentImport {
     private RenPyContentImport() {}
 
     /** Desktop source must already be rooted at the game distribution; APK source is its untouched ZIP index. */
+    static boolean supportedVersion(byte[] raw){
+        return raw.length<=64&&VERSION.matcher(new String(raw,StandardCharsets.US_ASCII).trim()).matches();
+    }
+
     static Plan inspect(Source source,Layout layout)throws IOException {
         Collection<Entry> entries=source.entries();
         if(entries.size()>MAX_INDEX)throw new IOException("Too many entries");
@@ -79,9 +83,7 @@ final class RenPyContentImport {
                 if(n==0)throw new IOException("Version read stalled");
                 len+=n;
             }
-            if(len==head.length)throw new IOException("Version marker too large");
-            String version=new String(head,0,len,StandardCharsets.US_ASCII).trim();
-            if(!VERSION.matcher(version).matches())throw new IOException("Ren'Py runtime version does not match");
+            if(!supportedVersion(java.util.Arrays.copyOf(head,len)))throw new IOException("Ren'Py runtime version does not match");
         }
         return new Plan(layout,Collections.unmodifiableList(game),used);
     }

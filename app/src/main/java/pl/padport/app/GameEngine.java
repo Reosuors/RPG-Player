@@ -57,7 +57,7 @@ final class GameEngine {
         }finally{Files.deleteIfExists(tmp);}
     }
     static boolean isClassicGame(JSONObject game){return game!=null&&GameSource.CLASSIC.equals(game.optString("engine"));}
-    static boolean isVisualNovel(String engine){return TwineExport.ENGINE.equals(engine)||RenPyWebExport.ENGINE.equals(engine);}
+    static boolean isVisualNovel(String engine){return TwineExport.ENGINE.equals(engine)||RenPyWebExport.ENGINE.equals(engine)||GameSource.RENPY_DESKTOP.equals(engine);}
     static boolean isVisualNovel(JSONObject game){return game!=null&&isVisualNovel(game.optString("engine"));}
     static boolean isWebGame(JSONObject game){return game!=null&&!game.has("exec")&&!isClassicGame(game);}
     static boolean useGecko(Context context,JSONObject game){

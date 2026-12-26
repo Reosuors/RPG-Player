@@ -22,9 +22,12 @@ final class StoryWebClient extends WebViewClient {
     final GameSource story;
     final String host, entry;
     final boolean renpy;
+    final RenPyDesktopRunner desktop;
     Runnable start=()->{}, ready=()->{}, failed=()->{};
-    StoryWebClient(GameSource story){
-        this.story=story;renpy=story.isRenPyWeb();host=(renpy?"rp":"vn")+story.id+".padport.invalid";
+    StoryWebClient(GameSource story,RenPyDesktopRunner desktop){
+        this.story=story;this.desktop=desktop;renpy=story.isRenPy();
+        if(story.isRenPyDesktop()!=(desktop!=null))throw new IllegalArgumentException("Missing desktop runner");
+        host=(desktop!=null?"rd":renpy?"rp":"vn")+story.id+".padport.invalid";
         entry="https://"+host+"/"+Uri.encode(story.webEntry);
     }
     private boolean owns(Uri uri){return "https".equals(uri.getScheme())&&host.equals(uri.getHost())&&uri.getPort()==-1&&uri.getUserInfo()==null;}
@@ -37,6 +40,7 @@ final class StoryWebClient extends WebViewClient {
         Uri uri=request.getUrl();if(!owns(uri)||!"GET".equals(request.getMethod()))return error(403,"Blocked");
         try{
             String path=AssetPaths.normalize(uri.getPath());
+            if(desktop!=null)return desktopRequest(request,path);
             if(request.isForMainFrame()){
                 if(!story.webEntry.equals(path))return error(403,"Blocked");
                 String html=new String(story.read(path,renpy?RenPyWebExport.HTML_LIMIT:TwineExport.HTML_LIMIT),StandardCharsets.UTF_8);
@@ -63,6 +67,31 @@ final class StoryWebClient extends WebViewClient {
             }catch(IOException e){full.close();throw e;}
         }catch(IllegalArgumentException e){return error(403,"Blocked");}
         catch(IOException|SecurityException e){return error(404,"Not found");}
+    }
+    private WebResourceResponse desktopRequest(WebResourceRequest request,String path)throws IOException{
+        if(request.isForMainFrame()){
+            if(!entry.equals(request.getUrl().toString())||!"index.html".equals(path))return error(403,"Blocked");
+            try(InputStream in=desktop.open(path)){
+                String html=new String(GameSource.readBounded(in,RenPyWebExport.HTML_LIMIT),StandardCharsets.UTF_8);
+                if(RenPyWebExport.title(html)==null)return error(422,"Unsupported runner");
+                return response("text/html",200,"OK",new ByteArrayInputStream(GameWebClient.inject(html).getBytes(StandardCharsets.UTF_8)),true,Map.of());
+            }
+        }
+        if("__padport__/bridge.js".equals(path))return response("application/javascript",200,"OK",story.context.getAssets().open("renpy-web-vn.js"),false,Map.of());
+        if("index.html".equals(path))return error(403,"Blocked");
+        long size=desktop.size(path);if(size<0)return error(404,"Not found");
+        String range=null;
+        for(var header:request.getRequestHeaders().entrySet())if(header.getKey().equalsIgnoreCase("Range"))range=header.getValue();
+        String mime=GameWebClient.mime(path);
+        if(range==null)return response(mime,200,"OK",desktop.open(path),false,Map.of("Accept-Ranges","bytes","Content-Length",Long.toString(size)));
+        long[] span=AssetPaths.range(range,size);
+        if(span==null)return response("text/plain",416,"Range Not Satisfiable",new ByteArrayInputStream(new byte[0]),false,Map.of("Content-Range","bytes */"+size));
+        InputStream in=desktop.open(path);
+        try{
+            long remaining=span[0];while(remaining>0){long n=in.skip(remaining);if(n==0){if(in.read()==-1)throw new IOException("Short read");n=1;}remaining-=n;}
+            long count=span[1]-span[0]+1;
+            return response(mime,206,"Partial Content",new Bounded(in,count),false,Map.of("Accept-Ranges","bytes","Content-Length",Long.toString(count),"Content-Range","bytes "+span[0]+"-"+span[1]+"/"+size));
+        }catch(IOException e){in.close();throw e;}
     }
     private static WebResourceResponse error(int code,String message){
         return response("text/plain",code,message,new ByteArrayInputStream(message.getBytes(StandardCharsets.UTF_8)),true,Map.of());
