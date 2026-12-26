@@ -295,7 +295,7 @@ final class GameHttpServer implements Closeable {
                         + "\n" + new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8);
-                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("advanced-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("stage-hint.js"),StandardCharsets.UTF_8);
+                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("cheat-reference-icons.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("advanced-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("stage-hint.js"),StandardCharsets.UTF_8);
                     bytes(out, r, "application/javascript; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                     return true;
                 }

@@ -14,7 +14,7 @@
     const limited=(x,max)=>typeof x==='string'?x.slice(0,max):'';
     const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
     const nav=[['home','⌂',t('Home','الرئيسية')],['party','♟',t('Party','الفريق')],['inventory','▣',t('Inventory','المخزون')],
-        ['relations','♥',t('Relationships','العلاقات')],['progress','★',t('Level and EXP','المستوى والخبرة')],
+        ['actors','♟',t('Characters','الشخصيات')],['relations','♥',t('Relationships','العلاقات')],['progress','★',t('Level and EXP','المستوى والخبرة')],
         ['battle','⚔',t('Battle','المعارك')],['world','◎',t('World','العالم والاستكشاف')],['advanced','⚙',t('Advanced','خيارات متقدمة')]];
     const history=[];
     let host,ui,body,notice,active='home',triggerFocus,undoState=null,busy=false;
@@ -78,33 +78,38 @@
     }
     function element(tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;return node;}
     function button(text,fn,cls){const b=element('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;}
-    function card(title,icon){const panel=element('section',null,'card'), head=element('h3');head.append(element('span',icon,'glyph'),element('span',title));panel.append(head);return panel;}
+    function pict(key,fallback=''){
+        const src=window.PadPortCheatReferenceIcons?.[key];if(!src)return element('span',fallback,'glyph');
+        const art=element('img',null,'pict');art.alt='';art.draggable=false;art.src=src;return art;
+    }
+    function decorate(b,key,fallback=''){b.prepend(pict(key,fallback));b.classList.add('pict-button');return b;}
+    function card(title,icon,key){const panel=element('section',null,'card'), head=element('h3');head.append(pict(key,icon),element('span',title));panel.append(head);return panel;}
     function field(type,label,value){const input=element('input');input.type=type;input.setAttribute('aria-label',label);if(value!=null)input.value=value;if(type==='number')input.inputMode='numeric';return input;}
     function select(kind){const dropdown=element('select');dropdown.setAttribute('aria-label',kinds[kind]);for(const [id,name] of rows(kind)){
         const op=element('option',name);op.value=String(id);dropdown.append(op);
     }return dropdown;}
     const choose=(key)=>{active=key;say('');render();};
     function restoreCard(){
-        const c=card(t('Restore party','استعادة الفريق'),'♟');
+        const c=card(t('Restore party','استعادة الفريق'),'♟','recovery');
         const meters=runtime.status?.()?.meters||[];
         for(const [i,type] of ['HP','MP','TP'].entries()){
             const r=element('div',null,'stat'), values=meters[i], track=element('span',null,'track'), bar=element('span',null,'line '+type.toLowerCase());
             if(Array.isArray(values)&&values[1]>0){bar.style.width=(100*values[0]/values[1])+'%';track.setAttribute('aria-label',type+' '+values.join(' / '));}
             else bar.style.width='0%';
-            track.append(bar);r.append(element('b',type),track);c.append(r);
+            track.append(bar);r.append(pict(type.toLowerCase()),element('b',type),track);c.append(r);
         }
-        c.append(button(t('Restore now','استعادة الآن'),()=>{if(apply(t('Restore party','استعادة الفريق'),'recover')==='done')render();}));return c;
+        c.append(decorate(button(t('Restore now','استعادة الآن'),()=>{if(apply(t('Restore party','استعادة الفريق'),'recover')==='done')render();}),'refresh','↻'));return c;
     }
-    function goldCard(){
-        const c=card(t('Currency','العملة'),'◉'), balance=rows('gold');
+    function goldCard(compact=false){
+        const c=card(t('Currency','العملة'),'◉','money'), balance=rows('gold');
         if(balance.length!==2){c.append(element('p',errors[read('gold')]||errors['map-only']));return c;}
-        const amountText=element('small',`${balance[0].toLocaleString()} / ${balance[1].toLocaleString()}`);amountText.dir='ltr';c.append(amountText);
+        const amountText=element('small',`${balance[0].toLocaleString()} / ${balance[1].toLocaleString()}`);amountText.dir='ltr';if(!compact)c.append(amountText);else c.title=amountText.textContent;
         const n=field('number',t('Amount','المبلغ'),1000);n.min='1';n.max=Number.MAX_SAFE_INTEGER;
-        c.append(n,button(t('Add custom amount','إضافة مبلغ'),()=>{
+        c.append(n,button(compact?t('+  Add','+  إضافة'):t('Add custom amount','إضافة مبلغ'),()=>{
             const amount=Number(n.value);if(!integer(amount,1,Number.MAX_SAFE_INTEGER))return say(t('Enter a positive whole amount.','اكتب مبلغ صحيح وموجب.'));
             const add=()=>{const result=apply(t('Currency','العملة')+' +'+amount,'gold',0,0,amount);if(result==='done')render();};
             if(amount>1000)confirmProtected(t('Add gold','إضافة فلوس'),add);else add();
-        }),button(t('Fill to game maximum','عبّي لحد اللعبة'),()=>confirmProtected(t('Fill to game maximum','عبّي لحد اللعبة'),()=>{apply(t('Fill to game maximum','عبّي لحد اللعبة'),'max-gold');render();}),'quiet'));return c;
+        }));if(!compact)c.append(button(t('Fill to game maximum','عبّي لحد اللعبة'),()=>confirmProtected(t('Fill to game maximum','عبّي لحد اللعبة'),()=>{apply(t('Fill to game maximum','عبّي لحد اللعبة'),'max-gold');render();}),'quiet'));return c;
     }
     function actorPanel(id,name){
         body.replaceChildren();const c=card(name,'♟'), skill=select('skill'), effect=select('state');
@@ -119,7 +124,7 @@
         body.append(c);
     }
     function homeInventory(){
-        const c=card(t('Add item','إضافة غرض'),'▣'), item=select('item');
+        const c=card(t('Add item','إضافة غرض'),'▣','items'), item=select('item');
         if(!item.options.length){c.append(element('p',t('No supported items in this scene.','ما في أدوات مدعومة بهالمشهد.')));return c;}
         const adjust=element('div',null,'inline'), amount=field('number',t('Quantity','الكمية'),1);amount.min=1;amount.max=99;
         const step=delta=>{amount.value=Math.max(1,Math.min(99,(Number(amount.value)||1)+delta));};
@@ -131,14 +136,15 @@
         }));return c;
     }
     function homeActor(kind){
-        const labels={state:[t('Character effects','تأثيرات الشخصيات'),'✦'],progress:[t('Level and EXP','المستوى والخبرة'),'★'],skill:[t('Skills','المهارات'),'♧']};
+        const labels={state:[t('Character effects','تأثيرات الشخصيات'),'✦','effects'],progress:[t('Level and EXP','المستوى والخبرة'),'★','level'],skill:[t('Skills','المهارات'),'♧','skills']};
         const c=card(...labels[kind]), actor=select('actor');
         if(!actor.options.length){c.append(element('p',errors[read('actor')]||errors['map-only']));return c;}
         const entry=kind==='progress'?field('number',t('Levels to add','المستويات للإضافة'),1):select(kind);
         if(kind!=='progress'&&!entry.options.length){c.append(element('p',t('Nothing supported in this category.','ما في خيارات مدعومة بهالقسم.')));return c;}
         const action={state:'add-state',progress:'level',skill:'learn-skill'}[kind];
         const label={state:t('Apply','طبّق'),progress:t('Level up','ترقية'),skill:t('Learn','تعلّم')}[kind];
-        c.append(withArt('actor',actor),kind==='progress'?entry:withArt(kind,entry),button(label,()=>{
+        const targets=element('div',null,'action-targets');targets.append(kind==='progress'?entry:withArt(kind,entry),withArt('actor',actor));
+        c.append(targets,button(label,()=>{
             const id=kind==='progress'?1:Number(entry.value), primary=Number(actor.value), count=kind==='progress'?Number(entry.value):undefined;
             if(kind==='progress'&&!integer(count,1,10))return say(t('Enter 1–10 levels.','اكتب من ١ إلى ١٠ مستويات.'));
             confirmProtected(labels[kind][0],()=>apply(labels[kind][0],action,id,primary,count));
@@ -187,7 +193,7 @@
         for(const key of keys){
             const i=modeIndex(key);if(i<0)continue;const [,title]=modes[i];
             if(!integer(data[i],0,key==='speed'?2:1))continue;
-            const row=element('label',null,'mode');row.append(element('span',title));
+            const row=element('label',null,'mode');row.append(pict(key,key==='one-hit'?'⚔':''),element('span',title));
             if(key==='speed'){
                 const choices=element('select');for(const [v,txt] of [[0,t('Normal','عادي')],[1,'1.25×'],[2,'1.5×']]){const option=element('option',txt);option.value=v;choices.append(option);}
                 choices.setAttribute('aria-label',title);choices.value=String(data[i]);choices.addEventListener('change',()=>{if(apply(title,key,0,0,Number(choices.value))!=='done')choices.value=String(rows('modes')[i]??0);});row.append(choices);
@@ -266,38 +272,41 @@
         dropdown.addEventListener('change',display);display();return wrap;
     }
     function relationPanel(){
-        const banner=card(t('Character Relationship Editor','محرّر علاقات الشخصيات'),'♥');banner.classList.add('rel-banner');
-        banner.append(element('small',t('Live values from this game','عرض وتعديل القيم المرتبطة فعلاً باللعبة')));body.append(banner);
+        const banner=card(t('Character Relationship Editor','محرّر علاقات الشخصيات'),'♥','relation-banner');banner.classList.add('rel-banner');
+        if(ar)banner.querySelector('h3 span:last-child').append(element('small','Character Relationship Editor'));
+        banner.append(element('small',t('Live values from this game','عرض وتعديل مستوى علاقاتك مع الشخصيات المدعومة.')));body.append(banner);
         const split=element('div',null,'relationcols'), left=card(t('Characters','الشخصيات'),'♟'), right=card(t('Relationship details','تفاصيل العلاقة'),'♡');
         const toolbar=element('div',null,'rel-toolbar'), query=field('search',t('Search character','ابحث عن شخصية'),relationshipQuery);
         query.placeholder=t('Search character…','ابحث عن شخصية…');const sort=element('select');sort.setAttribute('aria-label',t('Sort relationships','ترتيب العلاقات'));
         for(const [v,l] of [['type',t('By relationship','حسب العلاقة')],['name',t('By character','حسب الشخصية')],['value',t('Highest value first','أعلى قيمة أولاً')]]){const option=element('option',l);option.value=v;sort.append(option);}
-        sort.value=relationshipSort;query.dir=ar?'rtl':'ltr';sort.dir=ar?'rtl':'ltr';toolbar.append(query,sort);body.append(toolbar,split);
+        sort.value=relationshipSort;query.dir=ar?'rtl':'ltr';sort.dir=ar?'rtl':'ltr';const searchbox=element('div',null,'rel-search');searchbox.append(element('span','⌕'),query);toolbar.append(searchbox,element('span',t('Sort:','الترتيب:')),sort);body.append(toolbar,split);
         split.append(left,right);
         const roster=element('div',null,'rel-roster');left.append(roster);
         const renderRows=()=>{
             roster.replaceChildren();const data=runtime.relationships?.()||[];
             const filter=relationshipQuery.trim().toLocaleLowerCase();const matches=data.filter(r=>r.name.toLocaleLowerCase().includes(filter)||relNames[r.kind]?.toLocaleLowerCase().includes(filter));
-            matches.sort((a,b)=>relationshipSort==='value'?b.value-a.value:relationshipSort==='name'?a.name.localeCompare(b.name):a.kind.localeCompare(b.kind)||a.name.localeCompare(b.name));
+            matches.sort((a,b)=>relationshipSort==='value'?b.value-a.value:relationshipSort==='name'?a.name.localeCompare(b.name):['love','friendship','respect','trust','hate'].indexOf(a.kind)-['love','friendship','respect','trust','hate'].indexOf(b.kind)||a.name.localeCompare(b.name));
             if(!data.length){roster.append(element('p',t('No supported relationship mapping for this game.','ما في ربط مدعوم لنظام العلاقات في هاللعبة.')));return [];}
             if(!matches.length){roster.append(element('p',t('No matching characters.','ما في شخصيات مطابقة.')));return [];}
             if(!matches.some(r=>r.id===relationshipID))relationshipID=matches[0].id;
             for(const row of matches){
                 const r=button('',()=>{relationshipID=row.id;renderRows();renderDetail(row.id);},'rel-row');r.setAttribute('aria-pressed',String(row.id===relationshipID));
                 const p=face(row),label=element('span');label.append(element('b',row.name),element('small',relNames[row.kind]));
-                r.append(p,label,element('b',relIcons[row.kind]+' '+row.value,'rel-value'),element('span',t('Edit ›','تعديل ›'),'rel-edit'));roster.append(r);
+                const value=element('b',null,'rel-value');value.append(pict(row.kind,relIcons[row.kind]),element('span',row.value));
+                r.append(p,label,value,element('span',t('Edit ›','تعديل ›'),'rel-edit'));roster.append(r);
             }
             return matches;
         };
         const renderDetail=id=>{
             right.replaceChildren();const row=(runtime.relationships?.()||[]).find(r=>r.id===id);
             if(!row){right.append(element('h3',t('Relationship details','تفاصيل العلاقة')),element('p',t('MV and MZ do not share one built-in relationship system. No values were guessed.','محركا MV وMZ ما عندهم نظام علاقات موحّد. ما عرضنا أي قيم تخمينية.')));return;}
-            const hero=element('div',null,'rel-hero'), identity=element('span');identity.append(element('strong',row.name),element('small',relIcons[row.kind]+' '+relNames[row.kind]));hero.append(face(row),identity);
-            const meter=element('strong',relIcons[row.kind]+' '+row.value+' / '+row.max,'rel-number');meter.dir='ltr';
+            const hero=element('div',null,'rel-hero'), identity=element('span');const kindLabel=element('small',relNames[row.kind]);kindLabel.prepend(pict(row.kind,relIcons[row.kind]));identity.append(element('strong',row.name),kindLabel);hero.append(face(row),identity);
+            const meter=element('strong',null,'rel-number'), meterValue=element('span',row.value);meter.append(pict(row.kind,relIcons[row.kind]),meterValue,element('small',' / '+row.max));meter.dir='ltr';
             const slider=field('range',relNames[row.kind],row.value);slider.min=row.min;slider.max=row.max;slider.dir='ltr';
             const n=field('number',t('Relationship value','مستوى العلاقة'),row.value);n.min=row.min;n.max=row.max;
+            slider.style.setProperty('--fill',100*(row.value-row.min)/(row.max-row.min)+'%');
             const readDraft=x=>{if(x==='')return null;const v=Number(x);return integer(v,row.min,row.max)?v:null;};
-            const change=v=>{const next=Math.max(row.min,Math.min(row.max,v));n.value=next;slider.value=next;meter.textContent=relIcons[row.kind]+' '+next+' / '+row.max;};
+            const change=v=>{const next=Math.max(row.min,Math.min(row.max,v));n.value=next;slider.value=next;meterValue.textContent=next;slider.style.setProperty('--fill',100*(next-row.min)/(row.max-row.min)+'%');};
             slider.addEventListener('input',()=>change(Number(slider.value)));n.addEventListener('input',()=>{const v=readDraft(n.value);if(v!==null)change(v);});
             const step=element('div',null,'rel-value-buttons');step.dir='ltr';step.append(button('−',()=>change((readDraft(n.value)??row.value)-1)),n,button('+',()=>change((readDraft(n.value)??row.value)+1)));
             const steps=element('div',null,'rel-steps');steps.dir='ltr';for(const d of [-10,-1,1,10])steps.append(button(d>0?'+'+d:String(d),()=>change((readDraft(n.value)??row.value)+d)));
@@ -305,7 +314,7 @@
                 const intent=pinBox.checked;pinBox.checked=row.pinned;
                 const commit=()=>{if(apply(row.name+' · '+t('Pin value','تثبيت القيمة'),'pin-relationship',row.id,0,intent?1:0,row.value)==='done'){renderRows();renderDetail(row.id);}};
                 if(intent)confirmProtected(t('Pin value','تثبيت القيمة'),commit);else commit();
-            });pin.append(pinBox,element('span',t('Pin value','تثبيت القيمة')));
+            });pin.append(pinBox,pict('pin','♙'),element('span',t('Pin value','تثبيت القيمة')));
             const actions=element('div',null,'rel-actions');
             const perform=(v,label)=>{if(v===null)return say(t('Value is outside the supported range.','القيمة خارج المدى المدعوم.'));
                 if(apply(row.name+' · '+label,'relationship',row.id,0,v,row.value)==='done'){renderRows();renderDetail(row.id);}};
@@ -321,9 +330,10 @@
         if(!host)return;body.replaceChildren();ui.dataset.view=active;
         for(const b of ui.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===active));
         if(active==='home'){
-            const grid=element('div',null,'cards');grid.append(restoreCard(),goldCard(),homeInventory(),homeActor('state'),homeActor('progress'),homeActor('skill'));
-            body.append(grid,modePanel(['strong-hits','guard','double-xp','encounters','no-ambush','free-skills','speed','keep-items','one-hit']));
+            const grid=element('div',null,'cards');grid.append(restoreCard(),goldCard(true),homeInventory(),homeActor('state'),homeActor('progress'),homeActor('skill'));
+            body.append(grid,modePanel(['guard','strong-hits','encounters','double-xp','free-skills','no-ambush','keep-items','speed']));
         }else if(active==='party')body.append(restoreCard(),lookupCard(t('Party data','بيانات الفريق'),'♟',['actor','state']));
+        else if(active==='actors')searchPanel('actor');
         else if(active==='inventory')body.append(goldCard(),lookupCard(t('Inventory','المخزون'),'▣',['item','weapon','armor']));
         else if(active==='relations')relationPanel();
         else if(active==='progress')body.append(lookupCard(t('Progression','التطوير'),'★',['actor','skill']));
@@ -352,17 +362,17 @@
         window.PadPort?.pause?.();triggerFocus=document.activeElement;active='home';
         host=element('div');host.id='padport-cheat-engine';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
         const shadow=host.attachShadow({mode:'open'}), style=element('style',STYLES);shadow.append(style);
-        ui=element('section',null,'shell');ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
+        ui=element('section',null,'shell');ui.tabIndex=-1;ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
         const title=element('header'), name=element('h2');name.append(element('bdi',limited(config.title,90)),element('span',' | '+t('Cheat center','مركز الغش')));
-        const chips=element('div',null,'chips');chips.append(element('b',config.engine),element('b','● '+t('In game','داخل اللعبة')),element('b',limited(config.appVersion,25)));
-        const closeTop=button('×',close,'cross');closeTop.setAttribute('aria-label',t('Close','إغلاق'));title.append(name,chips,closeTop);
+        const chips=element('div',null,'chips');const engineChip=element('b','MV / MZ');engineChip.title=config.engine;engineChip.prepend(element('i','✦'));chips.append(engineChip,element('b',t('In game','داخل اللعبة')),element('b',limited(config.appVersion,25)));
+        const closeTop=decorate(button('',close,'cross'),'close','×');closeTop.setAttribute('aria-label',t('Close','إغلاق'));title.append(name,chips,closeTop);
         const main=element('div',null,'interior'),rail=element('nav');rail.setAttribute('aria-label',t('Cheat sections','أقسام الغش'));
-        for(const [id,icon,label] of nav){const b=button('',()=>choose(id));b.dataset.section=id;b.append(element('b',icon),element('span',label));rail.append(b);}
+        for(const [id,icon,label] of nav){const b=button('',()=>choose(id));b.dataset.section=id;b.append(pict(id,icon),element('span',label));rail.append(b);}
         body=element('main');body.dir=ar?'rtl':'ltr';main.append(rail,body);
         const foot=element('footer');notice=element('div',null,'notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-        foot.append(button(t('× Close','× إغلاق'),close),notice,button(t('⊘ Return to normal','⊘ رجّع اللعب طبيعي'),()=>{apply(t('Return to normal','رجّع اللعب طبيعي'),'reset-modes');render();}));
+        foot.append(decorate(button(t('Close','إغلاق'),close),'footer-close','×'),notice,decorate(button(t('Stop all modes','إيقاف كل الأوضاع'),()=>{apply(t('Return to normal','رجّع اللعب طبيعي'),'reset-modes');render();}),'reset','⊘'));
         ui.append(title,main,foot);shadow.append(ui);document.body.append(host);
-        window.addEventListener('keydown',keys,true);window.addEventListener('keyup',keys,true);render();closeTop.focus();window.PadPortHost?.cheatOverlay?.(true);return true;
+        window.addEventListener('keydown',keys,true);window.addEventListener('keyup',keys,true);render();ui.focus();window.PadPortHost?.cheatOverlay?.(true);return true;
     }
     const STYLES=`
     :host{font-family:system-ui,Arial,sans-serif;color:#f4e9ff;background:#10062355;display:grid;place-items:center;box-sizing:border-box}
@@ -395,6 +405,69 @@
     .rel-toolbar{display:grid;direction:ltr;grid-template-columns:1.2fr .75fr;gap:.55em}.rel-toolbar input,.rel-toolbar select{width:100%;background:#150c2b;color:#f0dbff;border:1px solid #613891;border-radius:.65em;padding:.4em .6em}.rel-banner{grid-template-columns:1fr auto;align-items:center;background:#270f44}.rel-roster{display:grid;gap:.34em}.relation-note{border:1px solid #553689;border-radius:.55em;padding:.38em .55em;font-size:.8em}.rel-value-buttons input{max-width:100%}.rel-row{display:grid;direction:ltr;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.48em;align-items:center;background:#1e1237;width:100%;text-align:start}.rel-row[aria-pressed=true]{border-color:#e28cff;box-shadow:inset 0 0 9px #9455dc,0 0 6px #dd8ffd}.rel-row small,.rel-hero small{display:block}.rel-edit{background:#52258c;border:1px solid #8150bb;border-radius:.45em;padding:.2em .35em;font-size:.84em}.portrait{display:grid;place-items:center;color:#ead0ff;font-weight:700;width:2.5em;height:2.5em;border-radius:.45em;background:linear-gradient(145deg,#4a2384,#1d0d36);overflow:hidden}.portrait canvas{width:100%;height:100%;object-fit:cover}.rel-hero{display:flex;align-items:center;direction:ltr;gap:.75em;text-align:start}.rel-hero .portrait{width:4.1em;height:4.1em}.rel-number,.rel-value{color:#fa70c4}.rel-number{text-align:center;font-size:1.6em}.rel-value-buttons,.rel-steps,.rel-actions{display:flex;align-items:center;gap:.38em}.rel-value-buttons>*{min-width:2em}.rel-value-buttons input{flex:1;text-align:center}.rel-steps>* ,.rel-actions>*{flex:1}.rel-pin{display:flex;justify-content:center;align-items:center;gap:.35em}.rel-pin input{width:auto;min-height:0}.card input[type=range]{height:1.1em;min-height:0;accent-color:#f35ec3}
     @media(orientation:portrait){.shell,.shell[data-view=relations]{width:96vw;height:91vh;font-size:13px;transform:none}nav button,.card button,footer button{min-height:38px}.interior{grid-template-columns:24% minmax(0,1fr)}.cards,.relationcols{grid-template-columns:1fr}.modegrid{grid-template-columns:1fr}footer{grid-template-columns:auto 1fr auto}nav button{gap:.28em}}
     @media(orientation:landscape) and (max-height:450px){.shell,.shell[data-view=relations]{height:91vh;width:83vw;transform:none}h2{font-size:1.4em}.interior{padding:.35em .5em;gap:.35em}.cards{gap:.34em}.card{gap:.17em;padding:.36em}.shell{font-size:clamp(9px,1.28vw,15px)}footer{padding:.31em .55em}.mode{min-height:1.75em}button{min-height:2.15em}}
+    /* Reference skin. Layout ratios are matched in landscape; narrow screens keep their accessible reflow. */
+    :host{background:transparent;color:#f7edff}
+    .shell{background:radial-gradient(ellipse at 28% 2%,#241641 0%,#191230 44%,#16102b 100%);border-color:#ac78e4;box-shadow:0 0 .2em .12em #986bc9,0 0 .9em #6122a18a,inset 0 0 .8em #603e90;border-radius:1.45em}
+    .shell[data-view=relations]{background:radial-gradient(ellipse at 47% 8%,#210b48 0,#140831 51%,#13082e 100%);border-color:#c475f8;box-shadow:0 0 .24em .13em #9f50dd,0 0 .8em #7330aeb0,inset 0 0 .8em #6328a0}
+    header{background:none;border:0;padding:.51em 3em .55em}
+    h2{font-weight:700;font-size:1.83em;text-shadow:0 0 .3em #9f57d3}
+    .chips{gap:.8em;font-size:.88em}.chips b{font-weight:500;background:#1a1235;color:#f5edfd}.chips b:nth-child(2){color:#f5edfd}.chips i{font-style:normal;color:#c672ff;margin-right:.4em}
+    header::after{bottom:1.75em;height:1.05em;background:linear-gradient(90deg,#311749,#8b42d0 13%,transparent 26% 72%,#8b42d0 85%,#311749);clip-path:polygon(0 86%,10% 82%,13% 43%,14% 67%,16% 8%,18% 69%,20% 52%,22% 85%,78% 85%,80% 52%,82% 69%,84% 8%,86% 67%,87% 43%,90% 82%,100% 86%,100% 98%,89% 97%,86% 89%,84% 32%,82% 92%,80% 78%,78% 99%,22% 99%,20% 78%,18% 92%,16% 32%,14% 89%,11% 97%,0 98%)}
+    .pict{display:inline-block;object-fit:contain;vertical-align:middle;width:1.55em;height:1.55em;flex:none;pointer-events:none}
+    .cross{right:.58em;top:.52em;line-height:1;min-height:0}.cross .pict{width:1.16em;height:1.16em}.pict-button{display:inline-flex;direction:ltr;align-items:center;justify-content:center;gap:.6em}
+    nav{border:0;gap:.15em;padding-right:.08em}nav button{gap:1.05em;padding:.38em .65em;min-height:2.92em;border-radius:.55em;position:relative;isolation:isolate}nav button .pict{width:1.82em;height:1.82em}
+    nav [aria-pressed=true]{padding-right:.95em;border:1px solid #9857f3;box-shadow:inset 0 0 .3em #9243e3;background:linear-gradient(90deg,#351968,#661ac3);clip-path:polygon(0 0,88% 0,100% 50%,88% 100%,0 100%);border-radius:.45em 0 0 .45em}
+    nav [aria-pressed=true]::after{content:'';position:absolute;right:5.5%;top:0;width:.1em;height:100%;background:#9d5bec;transform:skewX(-29deg);clip-path:polygon(0 0,100% 0,100% 50%,0 50%);opacity:.9}
+    nav span{overflow-wrap:normal} .shell[data-view=relations] nav [data-section=actors]{display:none}
+    button{background:linear-gradient(180deg,#4b1b8a,#311061 62%,#412071);border-color:#8154b5;box-shadow:inset 0 0 .35em #8246bf3d}
+    nav button:not([aria-pressed=true]),.cross,.rel-row{box-shadow:none}
+    .card{border-color:#50376e;background:linear-gradient(145deg,#291b47,#1a1133 74%,#1b1137);box-shadow:inset 0 0 .5em #422a6b30}
+    .card h3{direction:ltr;text-align:start}.card h3 .pict{width:1.8em;height:1.8em}.card input,.card select,.card textarea,.mode select{background:#140e2c;border-color:#49326c}
+    .stat{grid-template-columns:1.16em 2.2em 1fr;gap:.42em;font-size:.92em}.stat .pict{width:1.12em;height:1.12em}.track,.line{height:.5em}.line.hp,.line.tp{background:linear-gradient(#72e986,#42bc60)}.line.mp{background:linear-gradient(#69ddff,#3ca9d1)}
+    .action-targets{display:flex;align-items:center;gap:.38em}.action-targets>*{flex:1;min-width:0}.action-targets .select-art select{max-width:100%}
+    .modegrid{direction:ltr;border:0;background:none;column-gap:1em;position:relative;padding:.1em .48em;isolation:isolate}
+    .modegrid::before,.modegrid::after{content:'';z-index:-1;position:absolute;inset:0 50.55% 0 0;border:1px solid #533674;border-radius:.68em;background:#150d2e}.modegrid::after{inset:0 0 0 50.55%}
+    .mode{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.72em;min-height:1.97em;padding:.13em .35em;border-color:#392747}.mode .pict{width:1.43em;height:1.43em}.mode:nth-last-child(-n+2){border-bottom:0}
+    .toggle{background:#58437c;border-color:#765d9a}.toggle:checked{background:#59d267;border-color:#7be98a}
+    footer{position:relative;background:none;border:0;grid-template-columns:1fr 1.19fr 1.05fr;gap:.7em;padding:.32em 1.08em .9em}
+    footer::before{content:'';position:absolute;pointer-events:none;left:18%;right:18%;top:40%;height:1.7em;z-index:-1;background:linear-gradient(90deg,#612baf,#922ce0 50%,#612baf);clip-path:polygon(0 46%,46% 46%,48.5% 31%,50% 0,51.5% 31%,54% 46%,100% 46%,100% 54%,54% 54%,51.5% 69%,50% 100%,48.5% 69%,46% 54%,0 54%)}
+    .rel-banner{direction:ltr;background:linear-gradient(90deg,#241047,#160932);border-color:#51347e;grid-template-columns:1.35fr 1fr}.rel-banner h3{color:#ef98f2}.rel-banner h3 span small{display:block;color:#f0d9fc;font-weight:500}.rel-banner h3 .pict{width:2.75em;height:2.75em}.rel-banner>small{direction:rtl;text-align:right;font-size:.8em}
+    .rel-toolbar{grid-template-columns:minmax(0,1.65fr) auto minmax(0,1fr);align-items:center}.rel-toolbar input,.rel-toolbar select{background:#13082e;border-color:#473171}.rel-toolbar select{direction:ltr!important}.rel-search{display:flex;align-items:center;position:relative}.rel-search input{padding-left:2.3em}.rel-search span{position:absolute;left:.55em;pointer-events:none;color:#dbc3f5;font-size:1.35em}
+    .relationcols{grid-template-columns:1.1fr 1fr;gap:1.12em}.relationcols .card{background:#15082f}.relationcols .card:first-child{background:transparent;border:0;padding:0;box-shadow:none}.relationcols .card:first-child>h3{display:none}
+    .rel-row{background:linear-gradient(90deg,#2a1c4d,#190c3c);gap:.48em;border-color:#4c3374;padding:.16em .38em}.rel-row .portrait{width:3.5em;height:3.5em}.rel-row[aria-pressed=true]{border-color:#ec8eff;box-shadow:inset 0 0 .38em #bd5bee,0 0 .32em #a957d6}
+    .rel-value{display:flex;align-items:center;gap:.42em;color:#f9eaff;font-weight:600;min-width:4.1em}.rel-edit{padding:.34em .63em}.rel-number{display:flex;justify-content:center;align-items:center;gap:.28em;color:#f15bb9}.rel-number small{font-size:.64em}.rel-hero .portrait{width:6.8em;height:5.25em;border:1px solid #6a4998}.rel-hero .pict{margin-right:.45em}.rel-hero + small{text-align:center;margin:.45em 0 0}.rel-actions{direction:ltr}.rel-pin .pict{width:1.1em;height:1.1em}.rel-pin input{accent-color:#ab57e0}
+    .card input[type=range]{appearance:none;padding:0;border:0;height:.72em;border-radius:1em;margin:.35em 0;background:linear-gradient(90deg,#ee3cb0 var(--fill,0%),#3c186b var(--fill,0%))}.card input[type=range]::-webkit-slider-thumb{appearance:none;width:1.28em;height:1.28em;border-radius:50%;background:#edb8ff;box-shadow:0 0 .3em #eca4fb}.card input[type=range]::-moz-range-thumb{width:1.28em;height:1.28em;border-radius:50%;background:#edb8ff;border:0}
+    @media(orientation:landscape) and (min-height:560px){
+      .shell{transform:translate(2.5vw,-3vh)}.shell[data-view=relations]{width:min(71vw,1060px);height:min(88.2vh,735px);transform:translate(1.5vw,-3.1vh)}
+      .interior{padding:.02em .99em .36em .62em;grid-template-columns:20% minmax(0,1fr);gap:.52em}
+      .shell[data-view=home] main{padding-top:.62em;gap:.75em}.shell[data-view=home] .cards{grid-template-rows:minmax(10.45em,auto) minmax(7.9em,auto);gap:.78em}.shell[data-view=home] .card{padding:.56em .66em}.shell[data-view=home] .card h3{margin-bottom:.16em}.shell[data-view=home] .action-targets .portrait{width:1.35em;height:1.35em}.shell[data-view=home] .cards>section:nth-child(2) input,.shell[data-view=home] .cards>section:nth-child(2) button{margin-top:.24em;min-height:2.4em}
+      .shell[data-view=relations]{grid-template-rows:auto minmax(0,1fr) auto}.shell[data-view=relations] .interior{grid-template-columns:20.5% minmax(0,1fr);padding-bottom:0}.shell[data-view=relations] nav button{min-height:3.35em}.shell[data-view=relations] .relationcols .card:nth-child(2){padding:.5em .73em;grid-row:span 2;border-color:#7451a5}.shell[data-view=relations] .relation-note{margin:0;font-size:.72em}.shell[data-view=relations] footer{padding:.16em 1.15em .32em;min-height:1.15em}.shell[data-view=relations] footer::before,.shell[data-view=relations] footer button{display:none}
+    }
+    @media(orientation:portrait){.rel-toolbar{grid-template-columns:1fr}.rel-toolbar>span{display:none}.rel-banner{grid-template-columns:1fr}.rel-banner>small{display:none}.rel-row .portrait{width:2.4em;height:2.4em}.rel-hero .portrait{width:4.7em;height:4.35em}.modegrid::before{inset:0}.modegrid::after{display:none}nav button{gap:.3em}}
+    .shell:focus{outline:none}.chips b:nth-child(2)::before{content:'';display:inline-block;width:.9em;height:.9em;border-radius:50%;background:#64cc65;margin-right:.45em;vertical-align:-.04em}
+    .shell:not([data-view=relations]) nav [data-section=relations]{order:1}
+    .rel-hero small{display:flex;align-items:center}.rel-actions .pict{max-width:1.4em}
+    @media(orientation:landscape) and (min-height:560px){
+      .shell[data-view=home] header{padding-top:.65em;padding-bottom:1.18em}
+      .shell[data-view=home] nav button,.shell[data-view=relations] nav button{min-height:3.09em}
+      .shell[data-view=home] nav span,.shell[data-view=relations] nav span{white-space:nowrap;font-size:.88em}nav button{gap:.82em}
+      .shell[data-view=home] .mode{min-height:2.17em}.shell[data-view=home] footer button{min-height:2.6em}
+      .shell[data-view=relations] header{padding-bottom:1.55em}.shell[data-view=relations] .interior{padding-right:.65em}
+      .shell[data-view=relations] main{gap:.76em}.rel-banner{min-height:4.72em}.rel-toolbar input,.rel-toolbar select{min-height:2.43em}
+      .rel-toolbar{grid-template-columns:minmax(0,1.6fr) .4fr minmax(0,.96fr);gap:.45em}.rel-toolbar>span{text-align:center}
+      .relationcols{grid-template-columns:1.08fr 1fr;gap:1.28em}.rel-hero .portrait{width:7.4em;height:6.02em}.relationcols .card:nth-child(2){gap:.46em}.rel-row{min-height:4em}
+      .rel-hero + small{margin:.6em 0 .05em}.rel-actions{margin-top:.42em}.rel-actions button{min-height:2.75em}
+      .shell[data-view=relations] .relation-note{margin-left:-12em;width:calc(55% + 10em);grid-row:auto}.shell[data-view=relations] main{overflow:visible}.shell[data-view=relations] .interior{overflow:auto}
+      .shell[data-view=relations] .rel-roster{max-height:22.3em;overflow:auto;padding:.16em .22em .26em .16em}
+    }
+    @media(orientation:landscape) and (min-height:560px){
+      .shell[data-view=home] nav{transform:translateY(-.55em);overflow:visible}.shell[data-view=home] .modegrid{margin-top:.45em}.shell[data-view=home] .mode{min-height:2.34em}
+      .shell[data-view=home] footer{padding-bottom:1.13em}.shell[data-view=home] footer::before{top:27%}
+      .shell[data-view=relations] .interior{position:relative;overflow:auto;scrollbar-color:#6639a1 #180b37;scrollbar-width:thin}
+      .shell[data-view=relations] .relation-note{position:absolute;z-index:1;left:.95em;bottom:.15em;margin:0;width:59%;padding:.53em .8em;background:#140a32;border-color:#5c3887}
+      .shell[data-view=relations] .relationcols .card:nth-child(2){min-height:24.28em;grid-row:auto}.shell[data-view=relations] nav button{min-height:3.36em}.shell[data-view=relations] footer .notice{grid-column:2;text-align:center}
+      .rel-banner>small{white-space:nowrap}.rel-row .rel-edit{font-size:.96em;padding:.54em .77em}.rel-value{min-width:4.7em}
+    }
     `;
     window.PadPortAdvancedCheats=Object.freeze({open,close,back,active:()=>!!host});
 })();
