@@ -24,6 +24,8 @@ public class CheatBackupStoreTest {
             var entries=f.toList();assertEquals(1,entries.size());assertEquals(mv,Files.readString(entries.get(0),StandardCharsets.UTF_8));
         }
         assertEquals("existing-slot",Files.readString(original));
+        assertEquals(mv,CheatBackupStore.latest(temp.getRoot(),ID));
+        assertNull(CheatBackupStore.latest(temp.getRoot(),"fedcba9876543210fedcba98"));
         String mz=payload("MZ","{}","{\"rmmzsave.53.file0\":\"actual-autosave\"}");
         assertEquals("ok",CheatBackupStore.save(temp.getRoot(),ID,TITLE,"MZ",mz));
         try(var f=Files.list(base)){assertEquals(2,f.count());}

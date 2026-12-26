@@ -127,7 +127,7 @@
             const actor=actors[actorId];if(!legalId(actorId)||actor?.id!==actorId||!clean(actor.name)||!relationshipTypes.has(kind)||!between(min,-1000000,1000000)||!between(max,min+1,1000000))continue;
             const key=actorId+':'+kind;if(keys.has(key))duplicates.add(key);keys.add(key);
             const value=vars.value(id);if(!between(value,min,max))continue;
-            entries.push({id,actorId,name:clean(actor.name),kind,min,max,value,face:clean(actor.faceName),faceIndex:between(actor.faceIndex,0,7)?actor.faceIndex:0});
+            entries.push({id,actorId,name:clean(actor.name),kind,min,max,value,...(art('actor',actorId)||{})});
         }
         const out=entries.filter(r=>!duplicates.has(r.actorId+':'+r.kind));
         if(!perVariables.has(vars))perVariables.set(vars,{original:new Map(),pinned:new Map(),wrapped:false});
@@ -164,6 +164,21 @@
         if(typeof party.gainGold!=='function'||typeof party.gold!=='function'||typeof party.maxGold!=='function')return null;
         const before=party.gold(),max=party.maxGold();
         return Number.isSafeInteger(before)&&Number.isSafeInteger(max)&&before>=0&&max>=before?[before,max]:null;
+    }
+    function art(kind,id){
+        if(!supported()||!legalId(id))return null;
+        if(kind==='actor'){
+            if(!isScene('Scene_Map')&&!inBattleScene())return null;
+            const actors=window.$gameParty?.members?.(), actor=Array.isArray(actors)?actors.find(a=>a?.actorId?.()===id):null;
+            const db=window.$dataActors?.[id];if(!actor&&db?.id!==id)return null;
+            const name=actor?.faceName?.()||db?.faceName;
+            const index=actor?.faceIndex?.()??db?.faceIndex;
+            return typeof name==='string'&&name.length>0&&name.length<=256&&between(index,0,7)?{face:name,faceIndex:index}:null;
+        }
+        if(!['item','weapon','armor','skill','state'].includes(kind))return null;
+        const row=tables()[kind]?.[id];
+        if(row?.id!==id||!between(row.iconIndex,1,65535))return null;
+        return {iconIndex:row.iconIndex};
     }
     function status(){
         const party=window.$gameParty, inBattle=inBattleScene();
@@ -300,6 +315,6 @@
                 if(data!==null)window.PadPortHost?.cheatReply?.(JSON.stringify([seq,data]));
             } catch (_){}
         },
-        apply:apply,list:list,status:status,relationships:relationships,
+        apply:apply,list:list,status:status,relationships:relationships,art:art,
     });
 })();

@@ -196,6 +196,7 @@
     <string name="cheats_scene_changing">Poczekaj na koniec przejścia lub walki i spróbuj ponownie.</string>
     <string name="cheats_map_only">Użyj tej opcji na mapie, poza walką.</string>
     <string name="cheats_no_reply">Gra nie odpowiedziała. Wróć na chwilę do gry i spróbuj ponownie.</string>
+    <string name="cheats_no_backup">Brak kopii tej gry sprzed zmian.</string>
     <string name="cheats_recover_mv_mz">Odnów HP, MP i TP drużyny</string>
     <string name="cheats_remove_state">Usuń efekt</string>
     <string name="cheats_state_for">%1$s: %2$s (%3$s)</string>

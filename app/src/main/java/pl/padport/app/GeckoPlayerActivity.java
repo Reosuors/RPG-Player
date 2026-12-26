@@ -129,6 +129,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         server.autoControls = response -> runOnUiThread(() -> { if (!isDestroyed()) controllers.automatic(response); });
         server.hintReply=body->runOnUiThread(()->{if(server==http&&stageHint!=null&&!isDestroyed())stageHint.reply(body);});
         server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
+        server.cheatBackupExport=()->runOnUiThread(()->{if(server==http)exportCheatBackup();});
         server.cheatOverlay=open->runOnUiThread(()->{if(server==http&&!isDestroyed())cheatOverlayOpen=open;});
         server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
         server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
@@ -400,6 +401,21 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         updateKeyboard();
     }
 
+    private void exportCheatBackup(){
+        GameSource game=source;
+        if(game==null||!cheatOverlayOpen||isDestroyed()||isFinishing())return;
+        worker.execute(()->{
+            String payload=CheatBackupStore.latest(game);
+            runOnUiThread(()->{
+                if(game!=source||!cheatOverlayOpen||isDestroyed()||isFinishing())return;
+                if(payload==null){Toast.makeText(this,R.string.cheats_no_backup,Toast.LENGTH_SHORT).show();return;}
+                exportPayload=payload;
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
+                intent.putExtra(Intent.EXTRA_TITLE,"PadPort-"+game.title.replaceAll("[^\\p{L}\\p{N} ._-]","_")+"-before-cheats.json");
+                startActivityForResult(intent,EXPORT);
+            });
+        });
+    }
     private void openCheatEngine(){
         if(server!=null)server.command("cheat-engine-open");
     }

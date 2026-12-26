@@ -3,7 +3,7 @@
     'use strict';
     const config=window.__PADPORT_CONFIG__||{}, ar=config.language==='ar', t=(en,arabic)=>ar?arabic:en;
     if(!['MV','MZ'].includes(config.engine)||!window.PadPortLocalCheats)return;
-    const runtime=window.PadPortLocalCheats;
+    const runtime=window.PadPortLocalCheats, artFiles=new Set(Array.isArray(config.cheatArt)?config.cheatArt:[]);
     const kinds={actor:t('Characters','الشخصيات'),item:t('Items','الأدوات'),weapon:t('Weapons','الأسلحة'),armor:t('Armor','الدروع'),
         state:t('Effects','الحالات'),skill:t('Skills','المهارات'),switch:t('Switches','المفاتيح'),variable:t('Variables','المتغيّرات')};
     const modes=[['guard',t('Party protection','حماية الفريق')],['encounters',t('No random encounters','إيقاف المواجهات العشوائية')],
@@ -113,8 +113,8 @@
         c.append(level,button(t('Add levels','أضف مستويات'),()=>integer(Number(level.value),1,10)?perform(t('Add levels','أضف مستويات'),'level',1,Number(level.value)):say(t('Enter 1–10 levels.','اكتب من ١ إلى ١٠ مستويات.'))),
             xp,button(t('Add EXP','أضف خبرة'),()=>integer(Number(xp.value),1,1000000)?perform(t('Add EXP','أضف خبرة'),'exp',1,Number(xp.value)):say(t('Enter 1–1,000,000 EXP.','اكتب من ١ إلى مليون خبرة.'))),
             button(t('Raise to max level','ارفع لأعلى مستوى'),()=>perform(t('Raise to max level','ارفع لأعلى مستوى'),'max-level',1)));
-        if(skill.options.length)c.append(skill,button(t('Learn selected skill','تعلّم المهارة'),()=>perform(t('Learn selected skill','تعلّم المهارة'),'learn-skill',Number(skill.value))));
-        if(effect.options.length)c.append(effect,button(t('Apply status','أضف حالة'),()=>perform(t('Apply status','أضف حالة'),'add-state',Number(effect.value))),
+        if(skill.options.length)c.append(withArt('skill',skill),button(t('Learn selected skill','تعلّم المهارة'),()=>perform(t('Learn selected skill','تعلّم المهارة'),'learn-skill',Number(skill.value))));
+        if(effect.options.length)c.append(withArt('state',effect),button(t('Apply status','أضف حالة'),()=>perform(t('Apply status','أضف حالة'),'add-state',Number(effect.value))),
             button(t('Remove status','أزل حالة'),()=>perform(t('Remove status','أزل حالة'),'remove-state',Number(effect.value))));
         body.append(c);
     }
@@ -124,7 +124,7 @@
         const adjust=element('div',null,'inline'), amount=field('number',t('Quantity','الكمية'),1);amount.min=1;amount.max=99;
         const step=delta=>{amount.value=Math.max(1,Math.min(99,(Number(amount.value)||1)+delta));};
         adjust.dir='ltr';adjust.append(button('−',()=>step(-1)),amount,button('+',()=>step(1)));
-        c.append(item,adjust,button(t('Add selected item','إضافة الأداة'),()=>{
+        c.append(withArt('item',item),adjust,button(t('Add selected item','إضافة الأداة'),()=>{
             const n=Number(amount.value),id=Number(item.value);if(!integer(n,1,99))return say(t('Enter a quantity from 1 to 99.','اكتب كمية من ١ إلى ٩٩.'));
             const label=item.options[item.selectedIndex].textContent, action=()=>apply(label+' +'+n,'item',id,0,n);
             if(n>10)confirmProtected(label,action);else action();
@@ -138,7 +138,7 @@
         if(kind!=='progress'&&!entry.options.length){c.append(element('p',t('Nothing supported in this category.','ما في خيارات مدعومة بهالقسم.')));return c;}
         const action={state:'add-state',progress:'level',skill:'learn-skill'}[kind];
         const label={state:t('Apply','طبّق'),progress:t('Level up','ترقية'),skill:t('Learn','تعلّم')}[kind];
-        c.append(actor,entry,button(label,()=>{
+        c.append(withArt('actor',actor),kind==='progress'?entry:withArt(kind,entry),button(label,()=>{
             const id=kind==='progress'?1:Number(entry.value), primary=Number(actor.value), count=kind==='progress'?Number(entry.value):undefined;
             if(kind==='progress'&&!integer(count,1,10))return say(t('Enter 1–10 levels.','اكتب من ١ إلى ١٠ مستويات.'));
             confirmProtected(labels[kind][0],()=>apply(labels[kind][0],action,id,primary,count));
@@ -153,7 +153,7 @@
             list.replaceChildren();const q=fieldSearch.value.trim().toLocaleLowerCase();
             const matches=Array.isArray(data)?data.filter(row=>String(row[1]).toLocaleLowerCase().includes(q)||String(row[0])===q):[];
             for(const [id,name,value] of matches){
-                const row=element('div',null,'entry');row.append(element('strong',name),element('small',`#${id}`));
+                const row=element('div',null,'entry');if(['actor','item','weapon','armor','state','skill'].includes(kind))row.append(entryArt(kind,id,name));row.append(element('strong',name),element('small',`#${id}`));
                 if(kind==='switch')row.append(element('b',value?t('On','شغّال'):t('Off','مطفي')));
                 if(kind==='variable')row.append(element('b',String(value)));
                 if(kind==='actor')row.append(element('small',t('Level ','المستوى ')+value),button(t('Edit character','تعديل الشخصية'),()=>actorPanel(id,name),'quiet'));
@@ -226,20 +226,44 @@
     const relNames={love:t('Love','المحبة'),friendship:t('Friendship','الصداقة'),trust:t('Trust','الثقة'),hate:t('Hate','الكراهية'),respect:t('Respect','الاحترام')};
     const relIcons={love:'♥',friendship:'⚭',trust:'⬟',hate:'♦',respect:'★'};
     let relationshipID=0,relationshipQuery='',relationshipSort='type';
+    function crop(bitmap,place,x,y,w,h){
+        bitmap?.addLoadListener?.(()=>{
+            try{
+                if(!Number.isInteger(w)||!Number.isInteger(h)||w<=0||h<=0||w>256||h>256)return;
+                const image=bitmap.canvas||bitmap._canvas||bitmap._image;
+                if(!image||x+w>(bitmap.width||image.width)||y+h>(bitmap.height||image.height))return;
+                const c=element('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(image,x,y,w,h,0,0,w,h);place.replaceChildren(c);
+            }catch(_){}
+        });
+    }
     function face(row){
-        const p=element('span',row.name.slice(0,1),'portrait');
+        const p=element('span',limited(row.name,1),'portrait');p.setAttribute('aria-hidden','true');
         try{
-            if(row.face&&window.ImageManager?.loadFace){
+            if(row.face&&artFiles.has(row.face.toLowerCase())&&window.ImageManager?.loadFace){
                 const bitmap=window.ImageManager.loadFace(row.face), width=window.ImageManager.faceWidth||window.Window_Base?._faceWidth||144,
                     height=window.ImageManager.faceHeight||window.Window_Base?._faceHeight||144;
-                bitmap.addLoadListener(()=>{
-                    try{const c=element('canvas');c.width=width;c.height=height;const image=bitmap.canvas||bitmap._canvas||bitmap._image;
-                        if(image){c.getContext('2d').drawImage(image,row.faceIndex%4*width,Math.floor(row.faceIndex/4)*height,width,height,0,0,width,height);p.replaceChildren(c);}
-                    }catch(_){}
-                });
+                crop(bitmap,p,row.faceIndex%4*width,Math.floor(row.faceIndex/4)*height,width,height);
             }
         }catch(_){}
         return p;
+    }
+    function entryArt(kind,id,name){
+        const info=runtime.art?.(kind,id);
+        if(kind==='actor')return face({name,...info});
+        const p=element('span',null,'db-icon');p.setAttribute('aria-hidden','true');
+        try{
+            if(info?.iconIndex&&artFiles.has('%iconset')&&window.ImageManager?.loadSystem){
+                const width=window.ImageManager.iconWidth||window.Window_Base?._iconWidth||32,
+                    height=window.ImageManager.iconHeight||window.Window_Base?._iconHeight||32;
+                crop(window.ImageManager.loadSystem('IconSet'),p,info.iconIndex%16*width,Math.floor(info.iconIndex/16)*height,width,height);
+            }
+        }catch(_){}
+        return p;
+    }
+    function withArt(kind,dropdown){
+        const wrap=element('div',null,'select-art'), preview=element('span',null,'art-preview');wrap.append(preview,dropdown);
+        const display=()=>{const choice=dropdown.selectedOptions[0];preview.replaceChildren();if(choice)preview.append(entryArt(kind,Number(choice.value),choice.textContent));};
+        dropdown.addEventListener('change',display);display();return wrap;
     }
     function relationPanel(){
         const banner=card(t('Character Relationship Editor','محرّر علاقات الشخصيات'),'♥');banner.classList.add('rel-banner');
@@ -309,6 +333,7 @@
             const edits=card(t('Live Game Editor','محرّر اللعبة المباشر'),'⌕');for(const kind of ['actor','item','weapon','armor','variable','switch'])edits.append(button(kinds[kind],()=>searchPanel(kind),'quiet'));
             const journal=card(t('This session’s edits','سجل تعديلات الجلسة'),'↶');journal.append(button(t('Undo last safe edit','تراجع عن آخر تعديل آمن'),undo));
             for(const item of history)journal.append(element('div',item,'entry'));
+            if(typeof window.PadPortHost?.cheatBackupExport==='function')journal.append(button(t('Export latest pre-edit backup','صدّر آخر نسخة قبل التعديل'),()=>window.PadPortHost.cheatBackupExport()));
             body.append(edits,presetPanel(),journal);
         }
     }
@@ -366,7 +391,7 @@
     .mode{display:flex;direction:ltr;justify-content:space-between;align-items:center;gap:.4em;min-height:1.9em;padding:.13em .3em;border-bottom:1px solid #3d2555;font-size:.9em}.mode select{width:auto;min-height:1.65em;font-size:.95em}
     .toggle{appearance:none;width:2.65em;height:1.35em;flex:none;border-radius:2em;background:#65518c;border:1px solid #a58abe;position:relative;margin:.08em;cursor:pointer}.toggle::after{content:'';height:1.02em;width:1.02em;top:.1em;left:.12em;border-radius:50%;background:#fff;position:absolute}.toggle:checked{background:#57c965}.toggle:checked::after{left:1.38em}.toggle:focus-visible{outline:2px solid #eebcff}
     footer{border-top:1px solid #603386;padding:.48em .75em;display:grid;grid-template-columns:1fr 2fr 1fr;gap:.6em;align-items:center;text-align:center;background:#180a2e}.notice{font-size:.76em;color:#e9d2ff;overflow-wrap:anywhere}
-    .veil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#0a0519bb}.veil .card{width:min(90%,420px);padding:1em;gap:.7em}.entry input{max-width:6em}.inline{display:flex;gap:.25em;align-items:center}.inline button{min-width:2em}.inline input{min-width:0;text-align:center}.entries{display:grid;gap:.3em}.entry{display:flex;align-items:center;gap:.55em;padding:.35em;border:1px solid #4e356a;border-radius:.5em;min-width:0}.entry strong{overflow-wrap:anywhere}.entry button{margin-inline-start:auto}.relationcols{display:grid;direction:ltr;grid-template-columns:1.1fr .95fr;gap:.6em}
+    .veil{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#0a0519bb}.veil .card{width:min(90%,420px);padding:1em;gap:.7em}.entry input{max-width:6em}.select-art{display:flex;align-items:center;gap:.35em;min-width:0}.select-art select{min-width:0}.art-preview{flex:none}.db-icon{display:grid;place-items:center;border-radius:.25em;background:#291a42;width:1.6em;height:1.6em;flex:none}.db-icon:empty{display:none}.db-icon canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.entry .portrait,.select-art .portrait{width:1.65em;height:1.65em;flex:none}.inline{display:flex;gap:.25em;align-items:center}.inline button{min-width:2em}.inline input{min-width:0;text-align:center}.entries{display:grid;gap:.3em}.entry{display:flex;align-items:center;gap:.55em;padding:.35em;border:1px solid #4e356a;border-radius:.5em;min-width:0}.entry strong{overflow-wrap:anywhere}.entry button{margin-inline-start:auto}.relationcols{display:grid;direction:ltr;grid-template-columns:1.1fr .95fr;gap:.6em}
     .rel-toolbar{display:grid;direction:ltr;grid-template-columns:1.2fr .75fr;gap:.55em}.rel-toolbar input,.rel-toolbar select{width:100%;background:#150c2b;color:#f0dbff;border:1px solid #613891;border-radius:.65em;padding:.4em .6em}.rel-banner{grid-template-columns:1fr auto;align-items:center;background:#270f44}.rel-roster{display:grid;gap:.34em}.relation-note{border:1px solid #553689;border-radius:.55em;padding:.38em .55em;font-size:.8em}.rel-value-buttons input{max-width:100%}.rel-row{display:grid;direction:ltr;grid-template-columns:auto minmax(0,1fr) auto auto;gap:.48em;align-items:center;background:#1e1237;width:100%;text-align:start}.rel-row[aria-pressed=true]{border-color:#e28cff;box-shadow:inset 0 0 9px #9455dc,0 0 6px #dd8ffd}.rel-row small,.rel-hero small{display:block}.rel-edit{background:#52258c;border:1px solid #8150bb;border-radius:.45em;padding:.2em .35em;font-size:.84em}.portrait{display:grid;place-items:center;color:#ead0ff;font-weight:700;width:2.5em;height:2.5em;border-radius:.45em;background:linear-gradient(145deg,#4a2384,#1d0d36);overflow:hidden}.portrait canvas{width:100%;height:100%;object-fit:cover}.rel-hero{display:flex;align-items:center;direction:ltr;gap:.75em;text-align:start}.rel-hero .portrait{width:4.1em;height:4.1em}.rel-number,.rel-value{color:#fa70c4}.rel-number{text-align:center;font-size:1.6em}.rel-value-buttons,.rel-steps,.rel-actions{display:flex;align-items:center;gap:.38em}.rel-value-buttons>*{min-width:2em}.rel-value-buttons input{flex:1;text-align:center}.rel-steps>* ,.rel-actions>*{flex:1}.rel-pin{display:flex;justify-content:center;align-items:center;gap:.35em}.rel-pin input{width:auto;min-height:0}.card input[type=range]{height:1.1em;min-height:0;accent-color:#f35ec3}
     @media(orientation:portrait){.shell,.shell[data-view=relations]{width:96vw;height:91vh;font-size:13px;transform:none}nav button,.card button,footer button{min-height:38px}.interior{grid-template-columns:24% minmax(0,1fr)}.cards,.relationcols{grid-template-columns:1fr}.modegrid{grid-template-columns:1fr}footer{grid-template-columns:auto 1fr auto}nav button{gap:.28em}}
     @media(orientation:landscape) and (max-height:450px){.shell,.shell[data-view=relations]{height:91vh;width:83vw;transform:none}h2{font-size:1.4em}.interior{padding:.35em .5em;gap:.35em}.cards{gap:.34em}.card{gap:.17em;padding:.36em}.shell{font-size:clamp(9px,1.28vw,15px)}footer{padding:.31em .55em}.mode{min-height:1.75em}button{min-height:2.15em}}

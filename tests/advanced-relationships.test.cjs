@@ -42,3 +42,14 @@ test('no guessed or cross-engine relationship writes',()=>{
     assert.equal(run(`PadPortLocalCheats.apply('relationship',2,0,99,40)`),'unavailable');
     assert.equal(run(`$gameVariables.value(2)`),40);
 });
+
+test('art uses loaded database metadata and runtime actor face, not guessed custom art',()=>{
+    const run=fixture('MZ');
+    run(`$gameParty.members=()=>[{actorId:()=>1,faceName:()=> 'CurrentFace',faceIndex:()=>3}];
+        var $dataItems=[null,{id:1,iconIndex:2}],$dataWeapons=[null,{id:1,iconIndex:3}],$dataArmors=[null,{id:1,iconIndex:4}],
+            $dataSkills=[null,{id:1,iconIndex:5}],$dataStates=[null,{id:1,iconIndex:6},{id:2,iconIndex:0}];`);
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.art('actor',1))`),'{"face":"CurrentFace","faceIndex":3}');
+    assert.equal(run(`JSON.stringify(['item','weapon','armor','skill','state'].map(kind=>PadPortLocalCheats.art(kind,1).iconIndex))`),'[2,3,4,5,6]');
+    assert.equal(run(`PadPortLocalCheats.art('state',2)`),null);
+    assert.equal(run(`PadPortLocalCheats.art('variable',1)`),null);
+});

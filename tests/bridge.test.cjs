@@ -212,3 +212,20 @@ test('switching modes disconnects the old gamepad before the first keyboard list
     t.set({revision:4,inputMode:'gamepad',pads:[pad(7,{0:1})]});
     assert.equal(t.sandbox.navigator.getGamepads()[0].buttons[0].pressed,true);
 });
+
+test('exported cheat backup imports to a fresh store but never overwrites a conflicting save',async()=>{
+    const original=setup('en');
+    original.forage.set('rmmzsave.123.file1','before-edit-slot');
+    original.forage.set('rmmzsave.123.global','before-edit-records');
+    const file=JSON.stringify(await original.sandbox.PadPort.collectSaves());
+    original.forage.set('rmmzsave.123.file1','current-slot');
+    original.forage.set('rmmzsave.123.global','current-records');
+    await assert.rejects(original.sandbox.PadPort.importSaves(JSON.parse(file)),/already exists.*nothing was restored/i);
+    assert.equal(original.forage.get('rmmzsave.123.file1'),'current-slot');
+    assert.equal(original.forage.get('rmmzsave.123.global'),'current-records');
+    const separate=setup('en');
+    await separate.sandbox.PadPort.importSaves(JSON.parse(file));
+    assert.equal(separate.forage.get('rmmzsave.123.file1'),'before-edit-slot');
+    assert.equal(separate.forage.get('rmmzsave.123.global'),'before-edit-records');
+    assert.equal(original.forage.get('rmmzsave.123.file1'),'current-slot');
+});

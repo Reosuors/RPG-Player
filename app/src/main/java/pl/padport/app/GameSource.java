@@ -126,6 +126,27 @@ final class GameSource {
         String original=caseIndex.get(name.toLowerCase(Locale.ROOT));
         return original==null || original.isEmpty()?null:entries.get(original);
     }
+    /** Only expose stock game art that the existing file index can resolve. */
+    JSONArray cheatArt(){
+        JSONArray art=new JSONArray();
+        String faces=prefix+"img/faces/", icon=prefix+"img/system/iconset";
+        Set<String> seen=new HashSet<>();
+        for(var e:entries.entrySet()){
+            if(art.length()>=4096)break;
+            String path=e.getKey(),lower=path.toLowerCase(Locale.ROOT);if(e.getValue().size()==0L)continue;
+            if((lower.equals(icon+".png")||lower.equals(icon+".png_")||lower.equals(icon+".rpgmvp"))){
+                if(seen.add("%iconset"))art.put("%iconset");continue;
+            }
+            if(!lower.startsWith(faces))continue;
+            String rest=path.substring(faces.length());int dot=rest.lastIndexOf('.');if(dot<1||rest.indexOf('/')>=0)continue;
+            String type=rest.substring(dot).toLowerCase(Locale.ROOT);
+            if(type.equals(".png")||type.equals(".png_")||type.equals(".rpgmvp")){
+                String name=rest.substring(0,dot).toLowerCase(Locale.ROOT);
+                if(name.length()<=256&&seen.add(name))art.put(name);
+            }
+        }
+        return art;
+    }
     Entry entry(String relative) {return find(mimePath(relative));}
     String mimePath(String relative) {return AssetPaths.pick(relative,prefix,path->find(path)!=null);}
     InputStream open(String relative) throws IOException {

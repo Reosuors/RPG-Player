@@ -218,6 +218,7 @@
     <string name="cheats_scene_changing">استنّى يخلص انتقال المشهد أو القتال وجرّب مرة ثانية.</string>
     <string name="cheats_map_only">استخدم هالخيار من الخريطة خارج القتال.</string>
     <string name="cheats_no_reply">اللعبة ما ردّت. ارجع للعبة لحظة وبعدين جرّب مرة ثانية.</string>
+    <string name="cheats_no_backup">ما في نسخة احتياطية قبل التعديل لهاللعبة لسه.</string>
     <string name="cheats_recover_mv_mz">استعد صحة وطاقة الفريق (HP وMP وTP)</string>
     <string name="cheats_gold">أضف 1,000 من عملة اللعبة</string>
     <string name="cheats_apply">طبّق</string>

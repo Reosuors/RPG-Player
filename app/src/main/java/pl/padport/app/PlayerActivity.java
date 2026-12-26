@@ -183,6 +183,21 @@ public class PlayerActivity extends LocalizedActivity {
             virtualControls.configure(show,focus);
         }
     }
+    private void exportCheatBackup(){
+        GameSource game=source;
+        if(game==null||!cheatOverlayOpen||isDestroyed()||isFinishing())return;
+        worker.execute(()->{
+            String payload=CheatBackupStore.latest(game);
+            runOnUiThread(()->{
+                if(game!=source||!cheatOverlayOpen||isDestroyed()||isFinishing())return;
+                if(payload==null){Toast.makeText(this,R.string.cheats_no_backup,Toast.LENGTH_SHORT).show();return;}
+                exportPayload=payload;
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE);
+                intent.putExtra(Intent.EXTRA_TITLE,"PadPort-"+game.title.replaceAll("[^\\p{L}\\p{N} ._-]","_")+"-before-cheats.json");
+                startActivityForResult(intent,EXPORT);
+            });
+        });
+    }
     private void openCheatEngine(){
         if(web==null||cheats==null)return;
         web.evaluateJavascript("window.PadPortAdvancedCheats?.open()===true",result->{
@@ -246,6 +261,7 @@ public class PlayerActivity extends LocalizedActivity {
         }
         @JavascriptInterface public void autoControls(String result){if(result.length()<=128)runOnUiThread(()->{if(source!=null&&!isDestroyed())controllers.automatic(result);});}
         @JavascriptInterface public void cheatOverlay(boolean open){runOnUiThread(()->{if(!isDestroyed())cheatOverlayOpen=open;});}
+        @JavascriptInterface public void cheatBackupExport(){runOnUiThread(()->exportCheatBackup());}
         @JavascriptInterface public String cheatBackup(String payload){return CheatBackupStore.save(source,payload);}
         @JavascriptInterface public void cheatReply(String body){if(body!=null&&body.length()<=50000)runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});}
         @JavascriptInterface public void cheatResult(String status){if(status!=null&&status.length()<=16)runOnUiThread(()->LocalCheats.result(PlayerActivity.this,status));}

@@ -39,6 +39,7 @@
         autoControls: message => post('auto-controls',message),
         hintReply: payload => post('hint-reply', payload),
         cheatOverlay: open => post('cheat-overlay',open?'1':'0'),
+        cheatBackupExport: () => post('cheat-backup-export',''),
         cheatBackup: payload => fetch('__padport__/cheat-backup',{method:'POST',body:payload}).then(r=>r.ok?r.text():'io-error'),
         cheatReply: payload => post('cheat-reply', payload),
         cheatResult: status => post('cheat-result', status),

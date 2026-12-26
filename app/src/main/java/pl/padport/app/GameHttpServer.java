@@ -44,6 +44,7 @@ final class GameHttpServer implements Closeable {
     volatile Consumer<String> translate=payload->{};
     volatile Consumer<String> cheatResult=payload->{};
     volatile Consumer<Boolean> cheatOverlay=open->{};
+    volatile Runnable cheatBackupExport=()->{};
     volatile Consumer<String> hintReply=payload->{};
     volatile Consumer<String> cheatReply=payload->{};
 
@@ -258,6 +259,9 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/cheat-overlay":
                     if("POST".equals(r.method)&&r.body.length==1&&(r.body[0]=='0'||r.body[0]=='1'))cheatOverlay.accept(r.body[0]=='1');
                     bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-backup-export":
+                    if("POST".equals(r.method)&&r.body.length==0)cheatBackupExport.run();
+                    bytes(out,r,"text/plain",new byte[0]);return true;
                 case "__padport__/cheat-backup":
                     if(!"POST".equals(r.method)){error(out,r,405,"Method Not Allowed");return true;}
                     String backupResult=r.body.length>8*1024*1024?"too-large":CheatBackupStore.save(source,new String(r.body,StandardCharsets.UTF_8));
@@ -276,6 +280,7 @@ final class GameHttpServer implements Closeable {
                         .put("language", AppLanguage.code(context)).put("renderer", "gecko")
                         .put("dualScreenProfile",DualScreenProfile.identify(source.title,source.engine));
                     GameCompat.config(config,source);
+                if(DialogueSettings.supports(source))config.put("cheatArt",source.cheatArt());
                     if(DialogueSettings.supports(source)&&DialogueSettings.enabled(context,source.id)){
                         config.put("preparedDisplay",new JSONObject(DialogueCache.display(context,source.id)));
                         config.put("preparedTimed",new JSONObject(DialogueWarmup.timedSnapshot(context,source)));
