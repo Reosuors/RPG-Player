@@ -30,6 +30,7 @@ public class PlayerActivity extends LocalizedActivity {
     private GameSource source;
     private DialogueSession dialogue;
     private CheatCatalog cheats;
+    private boolean cheatOverlayOpen;
     private StageHint stageHint;
     private boolean inputSuspended=true;
     private volatile DualScreenSession dualScreen;
@@ -75,7 +76,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         if(game!=null&&!DualScreenProfile.identify(game.title,game.engine).isEmpty())dualScreen=new DualScreenSession(this,game);
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
-        if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source=game;controllers.game(source==null?null:source.id);root.removeAllViews();web=new WebView(this);
         keyboard=new KeyboardDispatcher(event->{if(web!=null)web.dispatchKeyEvent(event);});
@@ -163,7 +164,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(!focus){inputSuspended=true;if(virtualControls!=null)virtualControls.suspend();if(controllers!=null)controllers.clear(true);js("PadPort.clearInput()");}
         else recoverInput(false);
     }
-    @Override public void onBackPressed(){if(menu!=null)menu.dismiss();else openMenu();}
+    @Override public void onBackPressed(){if(menu!=null)menu.dismiss();else if(cheatOverlayOpen)js("PadPortAdvancedCheats.back()");else openMenu();}
     private void js(String code){if(web!=null)web.evaluateJavascript("if(window.PadPort){"+code+";}",null);}
     private void updateKeyboard(){
         if(keyboard==null)return;
@@ -181,6 +182,12 @@ public class PlayerActivity extends LocalizedActivity {
             boolean show=quickTouch!=null&&quickTouch.show(true,VirtualControllerSettings.enabled(this),focus);
             virtualControls.configure(show,focus);
         }
+    }
+    private void openCheatEngine(){
+        if(web==null||cheats==null)return;
+        web.evaluateJavascript("window.PadPortAdvancedCheats?.open()===true",result->{
+            if(!"true".equals(result)&&cheats!=null&&!isDestroyed())cheats.open();
+        });
     }
     private void openMenu(){
         if(web==null || menu!=null)return;
@@ -200,7 +207,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(source!=null)settings.addView(DisplayRate.checkbox(this));
         if(dialogue!=null)settings.addView(Ui.button(this,getString(R.string.dialogue_title),()->{menu.dismiss();dialogue.open();}));
         if(hint!=null)settings.addView(Ui.button(this,R.string.hint_title,()->{menu.dismiss();hint.show();}));
-        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();cheats.open();}));
+        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();openCheatEngine();}));
         if(source!=null)settings.addView(DualScreenOptions.controls(this,Library.get(this,source.id),()->{}));
         menu=Ui.menuDialog(this,source==null?getString(R.string.controller_tester):source.title,options,settings,(dialog,n)->{
             if(n==1)startActivity(new Intent(this,ControllerActivity.class).putExtra("game",source==null?null:source.id));
@@ -238,6 +245,8 @@ public class PlayerActivity extends LocalizedActivity {
             });
         }
         @JavascriptInterface public void autoControls(String result){if(result.length()<=128)runOnUiThread(()->{if(source!=null&&!isDestroyed())controllers.automatic(result);});}
+        @JavascriptInterface public void cheatOverlay(boolean open){runOnUiThread(()->{if(!isDestroyed())cheatOverlayOpen=open;});}
+        @JavascriptInterface public String cheatBackup(String payload){return CheatBackupStore.save(source,payload);}
         @JavascriptInterface public void cheatReply(String body){if(body!=null&&body.length()<=50000)runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});}
         @JavascriptInterface public void cheatResult(String status){if(status!=null&&status.length()<=16)runOnUiThread(()->LocalCheats.result(PlayerActivity.this,status));}
         @JavascriptInterface public void dialogueReady(){runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});}
@@ -301,7 +310,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null)dualScreen.pause();
         log("WebView renderer "+(crashed?"crashed":"was killed by the system to free memory"));
-        if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         webReady=false;if(keyboard!=null)keyboard.clear();
         if(web!=null){WebView dead=web;web=null;root.removeView(dead);dead.removeJavascriptInterface("PadPortHost");dead.destroy();}
@@ -316,7 +325,7 @@ public class PlayerActivity extends LocalizedActivity {
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
         if(dualScreen!=null){dualScreen.close();dualScreen=null;}
         menuHandler.removeCallbacks(hideMenuButton);
-        if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         webReady=false;if(keyboard!=null)keyboard.clear();
         if(virtualControls!=null)virtualControls.suspend();

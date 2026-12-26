@@ -220,6 +220,7 @@
         if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
     }
     function resume() {
+        if(window.PadPortAdvancedCheats?.active?.())return;
         clearInput();
         fitToViewport();
         if (engineStopped && window.SceneManager && typeof SceneManager.resume === 'function') {

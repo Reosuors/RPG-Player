@@ -43,6 +43,7 @@ final class GameHttpServer implements Closeable {
     volatile Runnable dialogueReady=()->{};
     volatile Consumer<String> translate=payload->{};
     volatile Consumer<String> cheatResult=payload->{};
+    volatile Consumer<Boolean> cheatOverlay=open->{};
     volatile Consumer<String> hintReply=payload->{};
     volatile Consumer<String> cheatReply=payload->{};
 
@@ -254,6 +255,13 @@ final class GameHttpServer implements Closeable {
                 case "__padport__/cheat-reply":
                     if("POST".equals(r.method)&&r.body.length<=150000)cheatReply.accept(new String(r.body,StandardCharsets.UTF_8));
                     bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-overlay":
+                    if("POST".equals(r.method)&&r.body.length==1&&(r.body[0]=='0'||r.body[0]=='1'))cheatOverlay.accept(r.body[0]=='1');
+                    bytes(out,r,"text/plain",new byte[0]);return true;
+                case "__padport__/cheat-backup":
+                    if(!"POST".equals(r.method)){error(out,r,405,"Method Not Allowed");return true;}
+                    String backupResult=r.body.length>8*1024*1024?"too-large":CheatBackupStore.save(source,new String(r.body,StandardCharsets.UTF_8));
+                    bytes(out,r,"text/plain",backupResult.getBytes(StandardCharsets.UTF_8));return true;
                 case "__padport__/cheat-result":
                     if("POST".equals(r.method)&&r.body.length<=16)cheatResult.accept(new String(r.body,StandardCharsets.UTF_8));
                     bytes(out,r,"text/plain",new byte[0]);return true;
@@ -282,7 +290,7 @@ final class GameHttpServer implements Closeable {
                         + "\n" + new String(asset("fear-and-hunger-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("elderfield-dual.js"),StandardCharsets.UTF_8)
                         + "\n" + new String(asset("demons-roots-dual.js"),StandardCharsets.UTF_8);
-                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("stage-hint.js"),StandardCharsets.UTF_8);
+                    if(DialogueSettings.supports(source))js+="\n"+new String(asset("dialogue-hook.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-choices.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-display.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("dialogue-game.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("local-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("advanced-cheats.js"),StandardCharsets.UTF_8)+"\n"+new String(asset("stage-hint.js"),StandardCharsets.UTF_8);
                     bytes(out, r, "application/javascript; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                     return true;
                 }

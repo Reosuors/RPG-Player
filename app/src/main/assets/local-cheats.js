@@ -106,14 +106,80 @@
         const sw=kind==='switch', names=sw?window.$dataSystem?.switches:window.$dataSystem?.variables;
         const object=sw?window.$gameSwitches:window.$gameVariables;
         if(!legalId(id)||!Array.isArray(names)||!clean(names[id])||typeof object?.value!=='function'||typeof object?.setValue!=='function')return null;
+        if(!sw&&typeof names[id]==='string'&&names[id].startsWith('@padport-rel/'))return null;
         const raw=object.value(id);
         return sw&&typeof raw==='boolean'?{object,name:clean(names[id]),value:raw?1:0}:
             !sw&&between(raw,-1000000,1000000)?{object,name:clean(names[id]),value:raw}:null;
+    }
+    const relationshipTypes=new Set(['love','friendship','trust','hate','respect']);
+    const perVariables=new WeakMap();
+    function relationships(){
+        if(!valid()&&battleState()!=='ready')return [];
+        const names=window.$dataSystem?.variables, actors=window.$dataActors, vars=window.$gameVariables;
+        if(!Array.isArray(names)||!Array.isArray(actors)||typeof vars?.value!=='function'||typeof vars.setValue!=='function')return [];
+        const entries=[], keys=new Set(), duplicates=new Set();
+        // Explicit project annotations only: @padport-rel/actorId/kind/min/max. Never guess from a variable name.
+        for(let id=1;id<Math.min(names.length,200001)&&entries.length<550;id++){
+            const raw=names[id];if(typeof raw!=='string'||raw.length>96)continue;
+            const annotation=/^@padport-rel\/([1-9][0-9]{0,5})\/([a-z]+)\/(-?[0-9]{1,7})\/(-?[0-9]{1,7})$/.exec(raw);
+            if(!annotation)continue;
+            const actorId=Number(annotation[1]),kind=annotation[2],min=Number(annotation[3]),max=Number(annotation[4]);
+            const actor=actors[actorId];if(!legalId(actorId)||actor?.id!==actorId||!clean(actor.name)||!relationshipTypes.has(kind)||!between(min,-1000000,1000000)||!between(max,min+1,1000000))continue;
+            const key=actorId+':'+kind;if(keys.has(key))duplicates.add(key);keys.add(key);
+            const value=vars.value(id);if(!between(value,min,max))continue;
+            entries.push({id,actorId,name:clean(actor.name),kind,min,max,value,face:clean(actor.faceName),faceIndex:between(actor.faceIndex,0,7)?actor.faceIndex:0});
+        }
+        const out=entries.filter(r=>!duplicates.has(r.actorId+':'+r.kind));
+        if(!perVariables.has(vars))perVariables.set(vars,{original:new Map(),pinned:new Map(),wrapped:false});
+        const state=perVariables.get(vars);
+        for(const r of out){if(!state.original.has(r.id))state.original.set(r.id,r.value);r.original=state.original.get(r.id);r.pinned=state.pinned.has(r.id);}
+        return out;
+    }
+    function setRelationship(verb,id,value,expected){
+        if(!valid())return blockedState();
+        const row=relationships().find(r=>r.id===id),vars=window.$gameVariables,state=perVariables.get(vars);
+        if(!row||!state||row.value!==expected)return 'unavailable';
+        if(verb==='pin-relationship'){
+            if(value!==0&&value!==1)return 'unavailable';
+            if(row.pinned===(value===1))return 'unchanged';
+            if(value===0){state.pinned.delete(id);return 'done';}
+            if(!state.wrapped){
+                const original=vars.setValue;
+                const own=Object.getOwnPropertyDescriptor(vars,'setValue');if(own&&!own.configurable)return 'unavailable';
+                Object.defineProperty(vars,'setValue',{configurable:true,writable:true,enumerable:false,
+                    value:function(k,v){const key=typeof k==='string'&&/^[0-9]+$/.test(k)?Number(k):k;return original.call(this,k,this===vars&&state.pinned.has(key)?state.pinned.get(key):v);}});
+                state.wrapped=true;
+            }
+            state.pinned.set(id,row.value);return 'done';
+        }
+        if(!between(value,row.min,row.max))return 'unavailable';
+        if(value===row.value)return 'unchanged';
+        if(row.pinned)state.pinned.set(id,value);
+        try{vars.setValue(id,value);}catch(error){if(row.pinned)state.pinned.set(id,row.value);throw error;}
+        const done=vars.value(id)===value;
+        if(!done&&row.pinned)state.pinned.set(id,row.value);
+        return done?'done':'unavailable';
     }
     function goldRange(party){
         if(typeof party.gainGold!=='function'||typeof party.gold!=='function'||typeof party.maxGold!=='function')return null;
         const before=party.gold(),max=party.maxGold();
         return Number.isSafeInteger(before)&&Number.isSafeInteger(max)&&before>=0&&max>=before?[before,max]:null;
+    }
+    function status(){
+        const party=window.$gameParty, inBattle=inBattleScene();
+        if(!supported()||!party||!(isScene('Scene_Map')||inBattle))return null;
+        const members=(inBattle?party.battleMembers?.():party.members?.());
+        if(!Array.isArray(members)||members.length<1||members.length>32)return null;
+        const meters=['hp','mp','tp'].map((stat,index)=>{
+            let value=0,max=0;
+            for(const actor of members){
+                const m=[()=>actor.mhp,()=>actor.mmp,()=>actor.maxTp?.()][index]();
+                const v=actor[stat];if(!between(v,0,Number.MAX_SAFE_INTEGER)||!between(m,v,Number.MAX_SAFE_INTEGER))return null;
+                value+=v;max+=m;
+            }
+            return [value,max];
+        });
+        return {meters};
     }
     function list(kind){
         if(kind==='modes'){
@@ -144,8 +210,10 @@
             if(action==='reset-modes'){
                 if(!supported())return 'unavailable';
                 for(const mode of modeNames)modes[mode]=0;
+                const relations=perVariables.get(window.$gameVariables);if(relations)relations.pinned.clear();
                 return 'modes-reset';
             }
+            if(action==='relationship'||action==='pin-relationship')return setRelationship(action,id,value,expected);
             const sessionAction=Object.prototype.hasOwnProperty.call(MODE_OPTS,action);
             const battle=(action==='recover'||sessionAction)&&battleState()==='ready'?window.SceneManager._scene:null;
             if(!battle&&!valid())return blockedState();
@@ -232,6 +300,6 @@
                 if(data!==null)window.PadPortHost?.cheatReply?.(JSON.stringify([seq,data]));
             } catch (_){}
         },
-        apply:apply,list:list,
+        apply:apply,list:list,status:status,relationships:relationships,
     });
 })();

@@ -18,6 +18,8 @@
         else if (command === 'resume') pad.resume();
         else if (command === 'exportSaves') pad.exportSaves();
         else if (command.startsWith('hint:')) window.PadPortStageHint?.send(command.slice(5));
+        else if (command === 'cheat-engine-open') window.PadPortAdvancedCheats?.open();
+        else if (command === 'cheat-engine-back') window.PadPortAdvancedCheats?.back();
         else if (command.startsWith('cheat-request:')) window.PadPortLocalCheats?.message(command.slice(14));
         else if (command.startsWith('cheat:')) window.PadPortLocalCheats?.run(command.slice(6));
         else if (command.startsWith('dialogue-state:')) window.PadPortOfflineDialogue?.state(command.slice(15));
@@ -36,6 +38,8 @@
         exportReady: payload => post('export', payload),
         autoControls: message => post('auto-controls',message),
         hintReply: payload => post('hint-reply', payload),
+        cheatOverlay: open => post('cheat-overlay',open?'1':'0'),
+        cheatBackup: payload => fetch('__padport__/cheat-backup',{method:'POST',body:payload}).then(r=>r.ok?r.text():'io-error'),
         cheatReply: payload => post('cheat-reply', payload),
         cheatResult: status => post('cheat-result', status),
         dialogueReady: () => post('dialogue-ready', ''),

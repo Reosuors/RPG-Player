@@ -49,6 +49,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     private GameSource source;
     private DialogueSession dialogue;
     private CheatCatalog cheats;
+    private boolean cheatOverlayOpen;
     private StageHint stageHint;
     private boolean inputSuspended=true;
     private DualScreenSession dualScreen;
@@ -102,7 +103,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
 
     private void start(GameSource game, GameHttpServer http) {
         if(stageHint!=null){stageHint.invalidate();stageHint=null;}
-        if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         source = game;
         controllers.game(game.id);
@@ -128,6 +129,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         server.autoControls = response -> runOnUiThread(() -> { if (!isDestroyed()) controllers.automatic(response); });
         server.hintReply=body->runOnUiThread(()->{if(server==http&&stageHint!=null&&!isDestroyed())stageHint.reply(body);});
         server.cheatReply=body->runOnUiThread(()->{if(cheats!=null)cheats.reply(body);});
+        server.cheatOverlay=open->runOnUiThread(()->{if(server==http&&!isDestroyed())cheatOverlayOpen=open;});
         server.cheatResult=status->runOnUiThread(()->LocalCheats.result(this,status));
         server.dialogueReady=()->runOnUiThread(()->{if(dialogue!=null&&!isDestroyed())dialogue.sync();});
         server.translate=payload->runOnUiThread(()->{
@@ -290,7 +292,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         recoverInput(true);
         if (controllers != null && controllers.key(event)) return true;
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == KeyEvent.ACTION_UP) { if (menu != null) menu.dismiss(); else openMenu(); }
+            if (event.getAction() == KeyEvent.ACTION_UP) { if (menu != null) menu.dismiss(); else if(cheatOverlayOpen&&server!=null)server.command("cheat-engine-back"); else openMenu(); }
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -398,6 +400,9 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         updateKeyboard();
     }
 
+    private void openCheatEngine(){
+        if(server!=null)server.command("cheat-engine-open");
+    }
     private void openMenu() {
         if (menu != null || source == null || session == null) return;
         StageHint hint=stageHint;
@@ -410,7 +415,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         settings.addView(DisplayRate.checkbox(this));
         if(dialogue!=null)settings.addView(Ui.button(this,getString(R.string.dialogue_title),()->{menu.dismiss();dialogue.open();}));
         if(hint!=null)settings.addView(Ui.button(this,R.string.hint_title,()->{menu.dismiss();hint.show();}));
-        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();cheats.open();}));
+        if(cheats!=null)settings.addView(Ui.button(this,R.string.cheats_title,()->{menu.dismiss();openCheatEngine();}));
         settings.addView(DualScreenOptions.controls(this, Library.get(this, source.id), () -> {}));
         menu = Ui.menuDialog(this, source.title + " · GeckoView", items, settings, (d, n) -> {
             if (n == 1) startActivity(new Intent(this, ControllerActivity.class).putExtra("game",source.id));
@@ -539,7 +544,7 @@ public class GeckoPlayerActivity extends LocalizedActivity {
         if (virtualControls != null) virtualControls.suspend();
         if (controllers != null) controllers.close();
         closeSession();
-        if(cheats!=null){cheats.clear();cheats=null;}
+        cheatOverlayOpen=false;if(cheats!=null){cheats.clear();cheats=null;}
         if(dialogue!=null){dialogue.stop();dialogue=null;}
         if (server != null) server.close();
         worker.shutdownNow();
