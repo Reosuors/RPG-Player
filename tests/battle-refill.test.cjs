@@ -24,6 +24,8 @@ function context(engine,dir) {
             assert.ok(at>=0&&end>=0,name); run(src.slice(at,end+3));
         };
         method('managers','BattleManager.isAborting');method('managers','BattleManager.isBattleEnd');
+        method('managers','BattleManager.makeRewards');method('managers','BattleManager.rateSurprise');
+        method('managers','BattleManager.onEncounter');
         if(engine==='MV'){
             run('function Window_BattleStatus(){}');
             method('scenes','Scene_Battle.prototype.refreshStatus');
@@ -138,7 +140,7 @@ function verifyExtras(engine,dir){
     assert.equal(run(`PadPortLocalCheats.apply('max-level',1,7)`),'done');
     assert.equal(run(`PadPortLocalCheats.apply('max-level',1,7)`),'unchanged');
     assert.equal(run('active.level'),43);
-    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(3))`),'[0,0]');
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(3,5))`),'[0,0]');
     assert.equal(run(`active.canPaySkillCost(spell)`),false);
     assert.equal(run(`PadPortLocalCheats.apply('free-skills',0,0,1)`),'done');
     assert.equal(run(`PadPortLocalCheats.apply('keep-items',0,0,1)`),'done');
@@ -155,6 +157,31 @@ function verifyExtras(engine,dir){
     assert.equal(run(`PadPortLocalCheats.apply('keep-items',0,0,0)`),'done');
     run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;active._mp=18;active.paySkillCost(spell);active.consumeItem(potion);`);
     assert.equal(run(`JSON.stringify([active.mp,active.tp,bag])`),'[14,2,2]');
+
+    run(`SceneManager._scene=new Scene_Map();$gameParty._inBattle=false;
+        BattleManager.ratePreemptive=()=>0;Math.random=()=>0.2;$gameParty.rateSurprise=()=>1;
+        var monster={hp:100,isEnemy:()=>true,gainHp(value){this.hp+=value},onDamage:()=>{}};
+        Object.assign($gameTroop,{agility:()=>20,members:()=>[monster],expTotal:()=>44,goldTotal:()=>12,makeDropItems:()=>['Potion']});
+        var action=Object.assign(Object.create(Game_Action.prototype),{subject:()=>active,isDrain:()=>false,makeSuccess:()=>{},gainDrainedHp:()=>{}});
+        var enemyAction=Object.assign(Object.create(action),{subject:()=>monster});
+        var friend={hp:100,isActor:()=>true,isEnemy:()=>false,gainHp(value){this.hp+=value},onDamage:()=>{}};`);
+    assert.equal(run(`BattleManager.onEncounter();BattleManager._surprise`),true);
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(5))`),'[0,0,0]');
+    for(const mode of ['strong-hits','double-xp','no-ambush'])assert.equal(run(`PadPortLocalCheats.apply('${mode}',0,0,1)`),'done');
+    assert.equal(run(`BattleManager.onEncounter();JSON.stringify([BattleManager._preemptive,BattleManager._surprise])`),'[false,false]');
+    assert.equal(run(`BattleManager.makeRewards();BattleManager._rewards.exp`),44,'map calculations unchanged');
+    run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;`);
+    assert.equal(run(`BattleManager.makeRewards();JSON.stringify(BattleManager._rewards)`),'{"gold":12,"exp":88,"items":["Potion"]}');
+    assert.equal(run(`action.executeHpDamage(monster,12);monster.hp`),76);
+    assert.equal(run(`action.executeHpDamage(monster,-8);monster.hp`),84,'healing unchanged');
+    assert.equal(run(`enemyAction.executeHpDamage(monster,12);monster.hp`),72,'enemy damage unchanged');
+    assert.equal(run(`action.executeHpDamage(friend,12);friend.hp`),88,'non-enemy damage unchanged');
+    run(`SceneManager._scene=new Scene_Map();$gameParty._inBattle=false;`);
+    for(const mode of ['strong-hits','double-xp','no-ambush'])assert.equal(run(`PadPortLocalCheats.apply('${mode}',0,0,0)`),'done');
+    assert.equal(run(`BattleManager.onEncounter();BattleManager._surprise`),true);
+    run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;`);
+    assert.equal(run(`BattleManager.makeRewards();BattleManager._rewards.exp`),44);
+    assert.equal(run(`action.executeHpDamage(monster,12);monster.hp`),60);
 }
 for(const engine of ['MV','MZ']){
     const dir=process.env[`PADPORT_STOCK_${engine}_JS`];

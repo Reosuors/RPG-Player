@@ -209,6 +209,9 @@
     <string name="cheats_learn_skill">Learn a skill</string>
     <string name="cheats_free_skills">No MP or TP cost in battle</string>
     <string name="cheats_keep_items">Keep items used in battle</string>
+    <string name="cheats_strong_hits">Double HP damage to enemies</string>
+    <string name="cheats_double_xp">Double battle EXP rewards</string>
+    <string name="cheats_no_ambush">No random ambushes</string>
     <string name="cheats_recover_mv_mz">Restore party HP, MP and TP</string>
     <string name="cheats_gold">Add 1,000 currency</string>
     <string name="cheats_apply">Apply</string>

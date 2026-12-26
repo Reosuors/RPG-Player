@@ -17,16 +17,31 @@
     const between=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
     const clean=s=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,64):'';
     const tables=()=>({item:window.$dataItems,weapon:window.$dataWeapons,armor:window.$dataArmors,state:window.$dataStates,skill:window.$dataSkills});
-    const MODE_OPTS={guard:1,encounters:1,speed:2,'free-skills':1,'keep-items':1};
+    const MODE_OPTS={guard:1,encounters:1,speed:2,'free-skills':1,'keep-items':1,'strong-hits':1,'double-xp':1,'no-ambush':1};
     const modeNames=Object.keys(MODE_OPTS), modes=Object.create(null), hooks=Object.create(null);
     for(const mode of modeNames){modes[mode]=0;hooks[mode]=false;}
-    const partyActorInBattle=actor=>typeof window.Scene_Battle==='function'
-        && window.SceneManager?._scene instanceof window.Scene_Battle && actor?.isActor?.()
-        && window.$gameParty?.inBattle?.() && window.$gameParty.battleMembers?.().includes(actor);
+    const inBattleScene=()=>typeof window.Scene_Battle==='function'
+        && window.SceneManager?._scene instanceof window.Scene_Battle && window.$gameParty?.inBattle?.();
+    const partyActorInBattle=actor=>inBattleScene()&&actor?.isActor?.()&&window.$gameParty.battleMembers?.().includes(actor);
     const canWalk=p=>valid()&&!p.isInVehicle?.()&&!p.isMoveRouteForcing?.()&&!p.isTransferring?.();
     function installModes(){
         const action=window.Game_Action?.prototype, player=window.Game_Player?.prototype;
         const battlerBase=window.Game_BattlerBase?.prototype,battler=window.Game_Battler?.prototype;
+        const manager=window.BattleManager;
+        if(!hooks['no-ambush']&&typeof manager?.rateSurprise==='function'){
+            const normal=manager.rateSurprise;
+            manager.rateSurprise=function(...args){return modes['no-ambush']?0:normal.apply(this,args);};
+            hooks['no-ambush']=true;
+        }
+        if(!hooks['double-xp']&&typeof manager?.makeRewards==='function'){
+            const normal=manager.makeRewards;
+            manager.makeRewards=function(...args){
+                const result=normal.apply(this,args), xp=this._rewards?.exp;
+                if(modes['double-xp']&&inBattleScene()&&between(xp,0,Math.floor(Number.MAX_SAFE_INTEGER/2)))this._rewards.exp=xp*2;
+                return result;
+            };
+            hooks['double-xp']=true;
+        }
         if(!hooks['free-skills']&&typeof battlerBase?.skillMpCost==='function'&&typeof battlerBase?.skillTpCost==='function'){
             for(const method of ['skillMpCost','skillTpCost']){
                 const normal=battlerBase[method];
@@ -44,9 +59,12 @@
             action.executeHpDamage=function(target,value){
                 if(modes.guard&&value>0&&window.Scene_Battle&&window.SceneManager?._scene instanceof window.Scene_Battle
                     &&target?.isActor?.()&&window.$gameParty?.battleMembers?.().includes(target))value=0;
+                else if(modes['strong-hits']&&between(value,1,Math.floor(Number.MAX_SAFE_INTEGER/2))
+                    &&target?.isEnemy?.()&&window.$gameTroop?.members?.().includes(target)
+                    &&partyActorInBattle(this.subject?.()))value*=2;
                 return base.call(this,target,value);
             };
-            hooks.guard=true;
+            hooks.guard=true;hooks['strong-hits']=true;
         }
         if(!hooks.encounters&&typeof player?.executeEncounter==='function'&&typeof player?.updateEncounterCount==='function'){
             const run=player.executeEncounter,tick=player.updateEncounterCount;

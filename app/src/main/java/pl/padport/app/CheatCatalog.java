@@ -103,9 +103,10 @@ final class CheatCatalog {
     }
     private void modes(){
         ask("list","modes",0,0,null,null,data->{
-            if(!(data instanceof JSONArray current)||current.length()!=5){LocalCheats.result(activity,"unavailable");return;}
-            int[] titles={R.string.cheats_battle_guard,R.string.cheats_no_encounters,R.string.cheats_speed,R.string.cheats_free_skills,R.string.cheats_keep_items};
-            String[] verbs={"guard","encounters","speed","free-skills","keep-items"};
+            int[] titles={R.string.cheats_battle_guard,R.string.cheats_no_encounters,R.string.cheats_speed,R.string.cheats_free_skills,R.string.cheats_keep_items,
+                R.string.cheats_strong_hits,R.string.cheats_double_xp,R.string.cheats_no_ambush};
+            String[] verbs={"guard","encounters","speed","free-skills","keep-items","strong-hits","double-xp","no-ambush"};
+            if(!(data instanceof JSONArray current)||current.length()!=titles.length){LocalCheats.result(activity,"unavailable");return;}
             String[] options={text(R.string.cheats_mode_off),text(R.string.cheats_mode_on)};
             String[] speed={text(R.string.cheats_speed_normal),"1.25×","1.5×"};
             String[] names=new String[titles.length];
