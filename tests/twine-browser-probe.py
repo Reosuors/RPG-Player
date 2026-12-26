@@ -21,7 +21,7 @@ img=Image.new('RGB',(650,275));draw=ImageDraw.Draw(img)
 for y in range(275):
  k=y/274;draw.line((0,y,650,y),fill=(int(40+111*k),int(25+47*k),int(85+49*k)))
 draw.ellipse((273,65,395,187),fill='#de986e');draw.polygon([(0,275),(0,204),(177,124),(269,185),(457,142),(650,211),(650,275)],fill='#23213e');draw.polygon([(0,275),(0,232),(122,235),(267,201),(472,249),(650,208),(650,275)],fill='#18162e');draw.rounded_rectangle((312,146,348,213),8,fill='#301d38',outline='#ffcf92',width=4);draw.ellipse((322,167,339,196),fill='#ffe6af');img.save(P/'lantern.png')
-source=(repo/'app/src/main/java/pl/padport/app/TwineWebClient.java').read_text(); csp=''.join(re.findall(r'"([^\"]*)"',source.split('String CSP=',1)[1].split('final GameSource',1)[0])); assert 'worker-src' in csp
+source=(repo/'app/src/main/java/pl/padport/app/StoryWebClient.java').read_text(); csp=''.join(re.findall(r'"([^\"]*)"',source.split('String CSP=',1)[1].split('final GameSource',1)[0])); assert 'worker-src' in csp
 class Handler(http.server.BaseHTTPRequestHandler):
  def log_message(self,*a): pass
  def do_GET(self):

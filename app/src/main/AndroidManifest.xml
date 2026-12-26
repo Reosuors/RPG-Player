@@ -20,7 +20,7 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
             android:resizeableActivity="true" />
-        <activity android:name=".TwinePlayerActivity" android:exported="false"
+        <activity android:name=".VisualNovelActivity" android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
             android:resizeableActivity="true" />
         <!-- Experimental MV/MZ player on GeckoView (64-bit content process). -->

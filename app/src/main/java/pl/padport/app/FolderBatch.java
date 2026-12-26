@@ -46,7 +46,7 @@ final class FolderBatch implements GameCollection.Tree {
             }
         }
         if(!legacy&&source.webEngine("")==null&&source.webEngine("www/")==null){
-            if(!twine||!source.identifyTwine())return null;
+            if(!source.identifyRenPyWeb()&&(!twine||!source.identifyTwine()))return null;
         }else source.identify();
         String alias=nested!=null&&source.prefix.equals("www/")?new GameSource(context,tree,nested.id()).id:"";
         return new GameCollection.Hit(id,source.id,alias,source.title,source.engine,label);

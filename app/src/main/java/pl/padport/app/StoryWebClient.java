@@ -14,16 +14,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** One read-only synthetic origin per story folder. No direct bridge from imported JS to Java. */
-final class TwineWebClient extends WebViewClient {
-    // SugarCube exports embed their own script, styles and story macros. Networking, frames and workers are not needed.
+final class StoryWebClient extends WebViewClient {
+    // Exports include local scripts and styles. Remote networking, frames and workers are not needed.
     static final String CSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
         +"img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
         +"base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'";
     final GameSource story;
     final String host, entry;
+    final boolean renpy;
     Runnable start=()->{}, ready=()->{}, failed=()->{};
-    TwineWebClient(GameSource story){
-        this.story=story;host="vn"+story.id+".padport.invalid";
+    StoryWebClient(GameSource story){
+        this.story=story;renpy=story.isRenPyWeb();host=(renpy?"rp":"vn")+story.id+".padport.invalid";
         entry="https://"+host+"/"+Uri.encode(story.webEntry);
     }
     private boolean owns(Uri uri){return "https".equals(uri.getScheme())&&host.equals(uri.getHost())&&uri.getPort()==-1&&uri.getUserInfo()==null;}
@@ -38,16 +39,18 @@ final class TwineWebClient extends WebViewClient {
             String path=AssetPaths.normalize(uri.getPath());
             if(request.isForMainFrame()){
                 if(!story.webEntry.equals(path))return error(403,"Blocked");
-                String html=new String(story.read(path,TwineExport.HTML_LIMIT),StandardCharsets.UTF_8);
-                if(TwineExport.title(html.substring(0,Math.min(TwineExport.PROBE_LIMIT,html.length())))==null)return error(422,"Unsupported story");
+                String html=new String(story.read(path,renpy?RenPyWebExport.HTML_LIMIT:TwineExport.HTML_LIMIT),StandardCharsets.UTF_8);
+                if((renpy?RenPyWebExport.title(html):TwineExport.title(html.substring(0,Math.min(TwineExport.PROBE_LIMIT,html.length()))))==null)return error(422,"Unsupported story");
                 return response("text/html",200,"OK",new ByteArrayInputStream(GameWebClient.inject(html).getBytes(StandardCharsets.UTF_8)),true,Map.of());
             }
-            if("__padport__/bridge.js".equals(path))return response("application/javascript",200,"OK",story.context.getAssets().open("twine-vn.js"),false,Map.of());
-            if(!TwineExport.assetPath(path))return error(404,"Not found");
+            if("__padport__/bridge.js".equals(path))return response("application/javascript",200,"OK",story.context.getAssets().open(renpy?"renpy-web-vn.js":"twine-vn.js"),false,Map.of());
+            if(!(renpy?RenPyWebExport.assetPath(path):TwineExport.assetPath(path)))return error(404,"Not found");
             GameSource.Entry asset=story.entry(path);if(asset==null)return error(404,"Not found");
             String range=null;for(var pair:request.getRequestHeaders().entrySet())if(pair.getKey().equalsIgnoreCase("Range"))range=pair.getValue();
-            String mime=GameWebClient.mime(path);
-            if(range==null||asset.size()<0)return response(mime,200,"OK",story.open(path),false,asset.size()>=0?
+            if(renpy&&"game.zip".equals(path)&&asset.size()>RenPyWebExport.ZIP_LIMIT)return error(413,"Game too large");
+            String mime=renpy&&path.toLowerCase(java.util.Locale.ROOT).endsWith(".opus")?"audio/ogg":GameWebClient.mime(path);
+            if(range==null||asset.size()<0)return response(mime,200,"OK",renpy&&"game.zip".equals(path)&&asset.size()<0?
+                new Bounded(story.open(path),RenPyWebExport.ZIP_LIMIT):story.open(path),false,asset.size()>=0?
                 Map.of("Accept-Ranges","bytes","Content-Length",Long.toString(asset.size())):Map.of());
             long[] span=AssetPaths.range(range,asset.size());
             if(span==null)return response("text/plain",416,"Range Not Satisfiable",new ByteArrayInputStream(new byte[0]),false,Map.of("Content-Range","bytes */"+asset.size()));

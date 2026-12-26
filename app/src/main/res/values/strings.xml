@@ -109,8 +109,8 @@
     <string name="controller_idle">Connect a controller and press a button.</string>
     <string name="axis_event">%1$s · axes %2$s · hat %3$s, %4$s</string>
     <string name="folder_read_error">Unable to read the game folder.</string>
-    <string name="index_missing">No game was found. Select the folder with index.html or www (MV/MZ), with Game.ini (XP/VX/VX Ace), or with RPG_RT.ldb and RPG_RT.lmt (2000/2003). For Twine, select the folder with one published SugarCube 2.37 HTML story.</string>
-    <string name="unsupported_engine">This folder does not contain an RPG Maker MV/MZ/XP/VX/VX Ace/2000/2003 game.</string>
+    <string name="index_missing">No game was found. Select the folder with index.html or www (MV/MZ), with Game.ini (XP/VX/VX Ace), or with RPG_RT.ldb and RPG_RT.lmt (2000/2003). For Twine, select the folder with one published SugarCube 2.37 HTML story. For Ren’Py, select an extracted Web/HTML5 export folder containing index.html, renpy.wasm and game.zip.</string>
+    <string name="unsupported_engine">This folder does not contain a supported RPG Maker game, Twine 2 SugarCube 2.37 story, or extracted Ren’Py Web/HTML5 export.</string>
     <string name="engine_gecko_option">Use GeckoView (64-bit engine)</string>
     <string name="engine_gecko_hint">Recommended: more memory for big games. Turn off to use the Android System WebView instead. This setting is saved for this game.</string>
     <string name="engine_switch_title">Change the game engine?</string>
@@ -343,4 +343,6 @@
     <string name="vn_open_failed">This story could not open. Check that its Twine 2 SugarCube 2.37 HTML export is still in the selected folder.</string>
     <string name="vn_one_story">Keep one Twine story export in each game folder.</string>
     <string name="vn_translation_help">Translate visible English story text and choices to Arabic on this device. The game remains playable while text is translated.</string>
+    <string name="vn_renpy_size">This Ren’Py Web export is too large for this version (game.zip limit: 128 MiB).</string>
+    <string name="vn_renpy_open_failed">This Ren’Py Web export could not open. Keep all its extracted files in the selected folder. Desktop games and Android APKs are not supported here.</string>
 </resources>

@@ -101,7 +101,7 @@ final class GameSource {
                 return;
             }
         }
-        if(rootEngine==null&&alternateEngine==null&&identifyTwine())return;
+        if(rootEngine==null&&alternateEngine==null&&(identifyRenPyWeb()||identifyTwine()))return;
         if(rootEngine==null&&alternateEngine==null)throw new IOException(AppLanguage.text(context,
             find("index.html")==null&&find("www/index.html")==null?R.string.index_missing:R.string.unsupported_engine));
         prefix=rootEngine!=null?"":"www/";engine=rootEngine!=null?rootEngine:alternateEngine;
@@ -109,6 +109,20 @@ final class GameSource {
         title=system.optString("gameTitle","RPG Maker "+engine);
         if(title.trim().isEmpty()) title="RPG Maker "+engine;
     }
+    boolean identifyRenPyWeb() throws IOException {
+        if(!RenPyWebExport.hasFiles(path->find(path)!=null))return false;
+        Entry page=find("index.html"), zip=find("game.zip");
+        if(page.size()>RenPyWebExport.HTML_LIMIT||zip.size()>RenPyWebExport.ZIP_LIMIT)
+            throw new IOException(AppLanguage.text(context,R.string.vn_renpy_size));
+        String titleText=RenPyWebExport.title(new String(read("index.html",RenPyWebExport.HTML_LIMIT),StandardCharsets.UTF_8));
+        if(titleText==null||!RenPyWebExport.wasm(head("renpy.wasm",4))||!RenPyWebExport.zip(head("game.zip",4)))return false;
+        engine=RenPyWebExport.ENGINE;webEntry="index.html";
+        title=android.text.Html.fromHtml(titleText,android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim();
+        if(title.isEmpty())title=RenPyWebExport.ENGINE;
+        return true;
+    }
+    boolean isRenPyWeb(){return RenPyWebExport.ENGINE.equals(engine);}
+    boolean isVisualNovel(){return isTwine()||isRenPyWeb();}
     boolean identifyTwine() throws IOException {
         String entry=null, rawTitle=null;
         List<String> candidates=entries.keySet().stream().filter(TwineExport::filename).sorted().limit(17).collect(java.util.stream.Collectors.toList());

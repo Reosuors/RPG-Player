@@ -108,8 +108,8 @@
     <string name="controller_idle">صل يد تحكم واضغط زراً.</string>
     <string name="axis_event">%1$s · محاور %2$s · hat ‏%3$s، %4$s</string>
     <string name="folder_read_error">تعذر قراءة مجلد اللعبة.</string>
-    <string name="index_missing">لم يُعثر على لعبة. اختر المجلد الذي فيه index.html أو www ‏(MV/MZ)، أو Game.ini ‏(XP/VX/VX Ace)، أو RPG_RT.ldb وRPG_RT.lmt ‏(2000/2003). لقصص Twine، اختر مجلداً يحتوي على ملف HTML واحد منشور بصيغة SugarCube 2.37.</string>
-    <string name="unsupported_engine">هذا المجلد لا يحتوي لعبة RPG Maker ‏MV/MZ/XP/VX/VX Ace/2000/2003.</string>
+    <string name="index_missing">لم يُعثر على لعبة. اختر المجلد الذي فيه index.html أو www ‏(MV/MZ)، أو Game.ini ‏(XP/VX/VX Ace)، أو RPG_RT.ldb وRPG_RT.lmt ‏(2000/2003). لقصص Twine، اختر مجلداً يحتوي على ملف HTML واحد منشور بصيغة SugarCube 2.37. لـRen’Py، اختر مجلد نسخة Web/HTML5 بعد فك الضغط. لازم يحتوي على index.html وrenpy.wasm وgame.zip.</string>
+    <string name="unsupported_engine">المجلد ما فيه لعبة RPG Maker مدعومة، أو قصة Twine 2 بصيغة SugarCube 2.37، أو نسخة Ren’Py Web/HTML5 مفكوكة الضغط.</string>
     <string name="engine_gecko_option">استخدام GeckoView (محرك 64-بت)</string>
     <string name="engine_gecko_hint">موصى به: ذاكرة أكبر للألعاب الكبيرة. أطفئه لاستخدام WebView الخاص بأندرويد. هذا الإعداد يُحفظ لهذه اللعبة.</string>
     <string name="engine_switch_title">تغيير محرك اللعبة؟</string>
@@ -342,4 +342,6 @@
     <string name="vn_open_failed">تعذر فتح القصة. تأكد من وجود ملف HTML المصدّر من Twine 2 بصيغة SugarCube 2.37 في المجلد المحدد.</string>
     <string name="vn_one_story">ضع ملف قصة Twine واحداً في كل مجلد لعبة.</string>
     <string name="vn_translation_help">ترجم نص القصة وخياراتها الظاهرة من الإنجليزية إلى العربية على جهازك. يمكنك متابعة اللعب أثناء الترجمة.</string>
+    <string name="vn_renpy_size">نسخة Ren’Py للويب أكبر من الحد المتاح (128 ميبيبايت لملف game.zip).</string>
+    <string name="vn_renpy_open_failed">تعذّر فتح نسخة Ren’Py للويب. خَلّي كل الملفات بعد فك الضغط في المجلد المحدد. نسخ الكمبيوتر وملفات APK غير مدعومة هون.</string>
 </resources>

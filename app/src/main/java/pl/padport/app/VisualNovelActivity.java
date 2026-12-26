@@ -16,7 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Reading layout for supported visual novels; no RPG Maker keyboard/pad/cheats or native JS interface. */
-public final class TwinePlayerActivity extends LocalizedActivity {
+public final class VisualNovelActivity extends LocalizedActivity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private LinearLayout root,controls;
@@ -28,6 +28,7 @@ public final class TwinePlayerActivity extends LocalizedActivity {
     private int inFlight, pageGeneration;
     private String dialogueState="off";
     private int textZoom=100;
+    private String adapter="PadPortTwine";
     private final Runnable tick=this::poll;
 
     @Override protected void onCreate(Bundle state){
@@ -40,21 +41,24 @@ public final class TwinePlayerActivity extends LocalizedActivity {
         worker.execute(()->{
             try{
                 JSONObject record=id==null?null:Library.get(this,id);
-                if(!GameEngine.isTwine(record))throw new IOException("Not a Twine entry");
+                if(!GameEngine.isVisualNovel(record))throw new IOException("Not a supported story entry");
                 GameSource data=GameSource.restore(this,record);
-                if(!data.isTwine())throw new IOException("Story type changed");
+                if(!data.isVisualNovel())throw new IOException("Story type changed");
                 runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())open(data);});
             }catch(Exception e){runOnUiThread(this::showFailure);}
         });
     }
     @SuppressWarnings("SetJavaScriptEnabled") private void open(GameSource data){
-        game=data;root.removeAllViews();web=new WebView(this);
+        game=data;adapter=game.isRenPyWeb()?"PadPortRenPy":"PadPortTwine";root.removeAllViews();web=new WebView(this);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        settings.setMediaPlaybackRequiresUserGesture(true);settings.setSupportZoom(false);
+        settings.setMediaPlaybackRequiresUserGesture(!game.isRenPyWeb());settings.setSupportZoom(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        textZoom=Math.max(80,Math.min(160,getPreferences(MODE_PRIVATE).getInt("zoom",100)));settings.setTextZoom(textZoom);
+        if(!game.isRenPyWeb()){
+            textZoom=Math.max(80,Math.min(160,getSharedPreferences("TwinePlayerActivity",MODE_PRIVATE).getInt("zoom",100)));
+            settings.setTextZoom(textZoom);
+        }
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);controls.setPadding(dp(4),dp(3),dp(4),dp(3));
         root.addView(controls,new LinearLayout.LayoutParams(-1,-2));
@@ -65,7 +69,7 @@ public final class TwinePlayerActivity extends LocalizedActivity {
         button(R.string.app_menu,this::settings);
         for(int i=0;i<controls.getChildCount();i++)controls.getChildAt(i).setEnabled(false);
         dialogue=new DialogueSession(this,game.id,this::state,this::receive);
-        TwineWebClient client=new TwineWebClient(game);
+        StoryWebClient client=new StoryWebClient(game);
         client.start=()->{
             pageGeneration++;ready=false;dialogue.apply(false);inFlight=0;
         };
@@ -87,16 +91,22 @@ public final class TwinePlayerActivity extends LocalizedActivity {
     }
     private void control(String action){
         if(!ready||web==null)return;
-        web.evaluateJavascript("window.PadPortTwine?.control("+LocalDialogue.quote(action)+")",value->{
+        web.evaluateJavascript("window."+adapter+"?.control("+LocalDialogue.quote(action)+")",value->{
             if(!"true".equals(value)&&!isFinishing()&&!isDestroyed())Toast.makeText(this,R.string.vn_control_unavailable,Toast.LENGTH_SHORT).show();
         });
     }
     private void settings(){
+        if(game.isRenPyWeb()){
+            new AlertDialog.Builder(this).setTitle(R.string.vn_options)
+                .setItems(new CharSequence[]{getText(R.string.vn_exit)},(d,n)->finish())
+                .setNegativeButton(R.string.close,null).show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle(R.string.vn_options).setItems(new CharSequence[]{getText(R.string.vn_larger),getText(R.string.vn_smaller),getText(R.string.vn_normal),getText(R.string.vn_exit)},(d,n)->{
                 if(n==3){finish();return;}
                 textZoom=n==2?100:Math.max(80,Math.min(160,textZoom+(n==0?10:-10)));
                 if(web!=null)web.getSettings().setTextZoom(textZoom);
-                getPreferences(MODE_PRIVATE).edit().putInt("zoom",textZoom).apply();
+                getSharedPreferences("TwinePlayerActivity",MODE_PRIVATE).edit().putInt("zoom",textZoom).apply();
             }).setNegativeButton(R.string.close,null).show();
     }
     private void toggleTranslation(){
@@ -115,13 +125,13 @@ public final class TwinePlayerActivity extends LocalizedActivity {
     private void state(String state){
         dialogueState=state;
         if(translation!=null)translation.setText("ready".equals(state)?R.string.vn_original:"loading".equals(state)?R.string.vn_loading:R.string.vn_translate);
-        if(web!=null&&ready)web.evaluateJavascript("window.PadPortTwine?.enable("+"ready".equals(state)+")",null);
+        if(web!=null&&ready)web.evaluateJavascript("window."+adapter+"?.enable("+"ready".equals(state)+")",null);
         ui.removeCallbacks(tick);schedule();
     }
     private void receive(Integer id,String output){
         if(inFlight!=id)return;
         inFlight=0;
-        if(web!=null&&ready)web.evaluateJavascript("window.PadPortTwine?.result("+id+","+LocalDialogue.quote(output)+")",null);
+        if(web!=null&&ready)web.evaluateJavascript("window."+adapter+"?.result("+id+","+LocalDialogue.quote(output)+")",null);
         schedule();
     }
     private void schedule(){
@@ -131,7 +141,7 @@ public final class TwinePlayerActivity extends LocalizedActivity {
     private void poll(){
         if(!ready||!resumed||inFlight!=0||polling||!"ready".equals(dialogueState)||web==null)return;
         int epoch=pageGeneration;polling=true;
-        web.evaluateJavascript("window.PadPortTwine?.take()",value->{
+        web.evaluateJavascript("window."+adapter+"?.take()",value->{
             polling=false;
             if(epoch==pageGeneration&&ready&&"ready".equals(dialogueState))try{
                 JSONObject request=new JSONObject(value);
@@ -148,7 +158,7 @@ public final class TwinePlayerActivity extends LocalizedActivity {
         if(isFinishing()||isDestroyed()||error)return;error=true;ready=false;
         if(dialogue!=null)dialogue.apply(false);
         if(web!=null){root.removeView(web);web.destroy();web=null;}
-        new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(R.string.vn_open_failed)
+        new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(game!=null&&game.isRenPyWeb()?R.string.vn_renpy_open_failed:R.string.vn_open_failed)
             .setPositiveButton(R.string.back,(d,n)->finish()).setOnCancelListener(d->finish()).show();
     }
     @Override protected void onDestroy(){

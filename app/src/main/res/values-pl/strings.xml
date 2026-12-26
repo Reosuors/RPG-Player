@@ -107,8 +107,8 @@
     <string name="controller_idle">Podłącz pad i naciśnij przycisk.</string>
     <string name="axis_event">%1$s · osie %2$s · hat %3$s, %4$s</string>
     <string name="folder_read_error">Nie można odczytać folderu gry.</string>
-    <string name="index_missing">Nie znaleziono gry. Wybierz folder z index.html lub www (MV/MZ) albo z Game.ini (XP/VX/VX Ace). Dla Twine wybierz folder zawierający jeden opublikowany plik HTML SugarCube 2.37.</string>
-    <string name="unsupported_engine">Ten folder nie zawiera gry RPG Maker MV/MZ/XP/VX/VX Ace.</string>
+    <string name="index_missing">Nie znaleziono gry. Wybierz folder z index.html lub www (MV/MZ) albo z Game.ini (XP/VX/VX Ace). Dla Twine wybierz folder zawierający jeden opublikowany plik HTML SugarCube 2.37. Dla Ren’Py wybierz rozpakowany eksport Web/HTML5 z plikami index.html, renpy.wasm i game.zip.</string>
+    <string name="unsupported_engine">Ten folder nie zawiera obsługiwanej gry RPG Maker, opowieści Twine 2 SugarCube 2.37 ani rozpakowanego eksportu Ren’Py Web/HTML5.</string>
     <string name="engine_gecko_option">Używaj GeckoView (silnik 64-bitowy)</string>
     <string name="engine_gecko_hint">Zalecane: więcej pamięci dla dużych gier. Wyłącz, aby zamiast tego używać Android System WebView. Ustawienie jest zapamiętywane dla tej gry.</string>
     <string name="engine_switch_title">Zmienić silnik gry?</string>
@@ -342,4 +342,6 @@
     <string name="vn_open_failed">Nie udało się otworzyć historii. Sprawdź, czy w wybranym folderze jest plik HTML wyeksportowany z Twine 2 w formacie SugarCube 2.37.</string>
     <string name="vn_one_story">W każdym folderze zostaw jeden plik historii Twine.</string>
     <string name="vn_translation_help">Tłumacz widoczny angielski tekst i wybory na arabski na tym urządzeniu. Historia nadal działa w trakcie tłumaczenia.</string>
+    <string name="vn_renpy_size">Ten eksport Ren’Py Web jest za duży (limit game.zip: 128 MiB).</string>
+    <string name="vn_renpy_open_failed">Nie udało się otworzyć eksportu Ren’Py Web. Zachowaj wszystkie rozpakowane pliki w wybranym folderze. To nie obsługuje gier na komputer ani plików APK.</string>
 </resources>

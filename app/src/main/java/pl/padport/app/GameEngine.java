@@ -57,16 +57,17 @@ final class GameEngine {
         }finally{Files.deleteIfExists(tmp);}
     }
     static boolean isClassicGame(JSONObject game){return game!=null&&GameSource.CLASSIC.equals(game.optString("engine"));}
-    static boolean isTwine(JSONObject game){return game!=null&&TwineExport.ENGINE.equals(game.optString("engine"));}
+    static boolean isVisualNovel(String engine){return TwineExport.ENGINE.equals(engine)||RenPyWebExport.ENGINE.equals(engine);}
+    static boolean isVisualNovel(JSONObject game){return game!=null&&isVisualNovel(game.optString("engine"));}
     static boolean isWebGame(JSONObject game){return game!=null&&!game.has("exec")&&!isClassicGame(game);}
     static boolean useGecko(Context context,JSONObject game){
-        if(!isWebGame(game)||isTwine(game)||!geckoSupported())return false;
+        if(!isWebGame(game)||isVisualNovel(game)||!geckoSupported())return false;
         try{return GECKO.equals(read(file(context,game.optString("id"))));}
         catch(IllegalArgumentException e){return true;}
     }
     /** Activity that runs this library entry. */
     static Class<?> player(Context context,JSONObject game){
-        if(isTwine(game))return TwinePlayerActivity.class;
+        if(isVisualNovel(game))return VisualNovelActivity.class;
         if(isClassicGame(game))return org.easyrpg.player.player.EasyRpgPlayerActivity.class;
         if(!isWebGame(game))return RgssActivity.class;
         return useGecko(context,game)?GeckoPlayerActivity.class:PlayerActivity.class;
@@ -78,7 +79,7 @@ final class GameEngine {
     /** Checkbox for the game card ⋮ menu. Empty panel for XP/VX/VX Ace or without arm64. */
     static LinearLayout controls(Activity activity,JSONObject game,Runnable changed){
         LinearLayout panel=Ui.column(activity);
-        if(!isWebGame(game)||isTwine(game)||!geckoSupported())return panel;
+        if(!isWebGame(game)||isVisualNovel(game)||!geckoSupported())return panel;
         CheckBox box=new CheckBox(activity);box.setText(R.string.engine_gecko_option);
         box.setChecked(useGecko(activity,game));
         panel.addView(box);
