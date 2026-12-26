@@ -17,7 +17,7 @@
         ['actors','♟',t('Characters','الشخصيات')],['relations','♥',t('Relationships','العلاقات')],['progress','★',t('Level and EXP','المستوى والخبرة')],
         ['battle','⚔',t('Battle','المعارك')],['world','◎',t('World','العالم والاستكشاف')],['advanced','⚙',t('Advanced','خيارات متقدمة')]];
     const history=[];
-    let host,ui,body,notice,active='home',triggerFocus,undoState=null,busy=false;
+    let host,ui,body,notice,dismissChoice,active='home',triggerFocus,undoState=null,busy=false;
     const presetKey='_padport_ace_preset_v1';
     function read(kind){try{return runtime.list(kind);}catch(_){return 'unavailable';}}
     const rows=kind=>{const data=read(kind);return Array.isArray(data)?data:[];};
@@ -116,6 +116,55 @@
     function select(kind){const dropdown=element('select');dropdown.setAttribute('aria-label',kinds[kind]);for(const [id,name] of rows(kind)){
         const op=element('option',name);op.value=String(id);dropdown.append(op);
     }return dropdown;}
+    // A renderer-owned <select> has no visible popup in some embedded Android sessions.
+    // Keep its value as form state, but use a normal touch button and read-only in-menu list.
+    function choiceButton(model,kind){
+        const title=model.getAttribute('aria-label')||t('Options','الخيارات');
+        const opened=button('',()=>openChoices(model,kind,opened,title),'choice-trigger');
+        const label=element('span',null,'choice-label'), arrow=element('span','⌄','choice-arrow');arrow.setAttribute('aria-hidden','true');
+        opened.append(label,arrow);opened.setAttribute('aria-haspopup','dialog');opened.setAttribute('aria-expanded','false');
+        const sync=()=>{
+            const chosen=model.selectedOptions[0]?.textContent||title;
+            label.textContent=chosen;opened.setAttribute('aria-label',title+': '+chosen);opened.disabled=!model.options.length;
+        };
+        model.addEventListener('change',sync);sync();return opened;
+    }
+    function openChoices(model,kind,trigger,title){
+        if(!host||ui.querySelector('.veil')||trigger.disabled)return;
+        const modal=element('div',null,'veil choice-veil'), panel=element('section',null,'choice-panel');
+        panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label',title);
+        panel.dir=ar?'rtl':'ltr';trigger.setAttribute('aria-expanded','true');
+        const finish=()=>{
+            dismissChoice=null;modal.remove();trigger.setAttribute('aria-expanded','false');
+            if(host&&trigger.isConnected)focusControl(trigger);
+        };
+        dismissChoice=finish;
+        const heading=element('h3',title), query=field('search',t('Find by name or ID','ابحث بالاسم أو الرقم'));
+        query.placeholder=t('Find by name or ID…','ابحث بالاسم أو الرقم…');query.autocomplete='off';
+        const list=element('div',null,'choice-list');list.setAttribute('role','group');list.setAttribute('aria-label',title);
+        const filter=value=>String(value).normalize('NFKD').toLocaleLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)&15));
+        const all=[...model.options].map((op,index)=>({index,value:op.value,name:op.textContent,search:filter(op.textContent)}));
+        let shown=60;
+        function renderList(){
+            const q=filter(query.value.trim()).replace(/^#/,'');
+            const matches=all.filter(row=>!q||row.search.includes(q)||filter(row.value)===q);
+            list.replaceChildren();
+            if(!matches.length)list.append(element('p',t('No matching options.','ما في خيارات مطابقة.')));
+            for(const row of matches.slice(0,shown)){
+                const opt=button('',()=>{
+                    model.selectedIndex=row.index;model.dispatchEvent(new Event('change',{bubbles:true}));finish();
+                },'choice-option');
+                opt.setAttribute('aria-pressed',String(row.index===model.selectedIndex));
+                opt.dataset.choiceValue=row.value;
+                if(kind)opt.append(entryArt(kind,Number(row.value),row.name));
+                opt.append(element('span',row.name),element('small',kind?'#'+row.value:''));list.append(opt);
+            }
+            if(matches.length>shown)list.append(button(t('Show more','اعرض المزيد'),()=>{const index=shown;shown+=60;renderList();const next=list.querySelectorAll('.choice-option')[index];if(next)focusControl(next);},'quiet'));
+        }
+        query.addEventListener('input',()=>{shown=60;list.scrollTop=0;renderList();});
+        panel.append(heading,query,list,button(t('Cancel','إلغاء'),finish,'choice-cancel'));modal.append(panel);ui.append(modal);renderList();
+        focusControl(list.querySelector('[aria-pressed="true"]')||list.querySelector('.choice-option')||query);
+    }
     const choose=(key)=>{active=key;say('');render();};
     function restoreCard(){
         const c=card(t('Restore party','استعادة الفريق'),'♟','recovery');
@@ -224,7 +273,7 @@
             const row=element('label',null,'mode');row.append(pict(key,key==='one-hit'?'⚔':''),element('span',title));
             if(key==='speed'){
                 const choices=element('select');for(const [v,txt] of [[0,t('Normal','عادي')],[1,'1.25×'],[2,'1.5×']]){const option=element('option',txt);option.value=v;choices.append(option);}
-                choices.setAttribute('aria-label',title);choices.value=String(data[i]);choices.addEventListener('change',()=>{if(apply(title,key,0,0,Number(choices.value))!=='done')choices.value=String(rows('modes')[i]??0);});row.append(choices);
+                choices.setAttribute('aria-label',title);choices.value=String(data[i]);choices.addEventListener('change',()=>{if(apply(title,key,0,0,Number(choices.value))!=='done')choices.value=String(rows('modes')[i]??0);});row.append(choiceButton(choices));
             }else{
                 const toggle=field('checkbox',title);toggle.className='toggle';toggle.checked=data[i]===1;
                 toggle.addEventListener('change',()=>{if(apply(title,key,0,0,toggle.checked?1:0)!=='done')toggle.checked=rows('modes')[i]===1;});row.append(toggle);
@@ -295,7 +344,7 @@
         return p;
     }
     function withArt(kind,dropdown){
-        const wrap=element('div',null,'select-art'), preview=element('span',null,'art-preview');wrap.append(preview,dropdown);
+        const wrap=element('div',null,'select-art'), preview=element('span',null,'art-preview');wrap.append(preview,choiceButton(dropdown,kind));
         const display=()=>{const choice=dropdown.selectedOptions[0];preview.replaceChildren();if(choice)preview.append(entryArt(kind,Number(choice.value),choice.textContent));};
         dropdown.addEventListener('change',display);display();return wrap;
     }
@@ -307,7 +356,7 @@
         const toolbar=element('div',null,'rel-toolbar'), query=field('search',t('Search character','ابحث عن شخصية'),relationshipQuery);
         query.placeholder=t('Search character…','ابحث عن شخصية…');const sort=element('select');sort.setAttribute('aria-label',t('Sort relationships','ترتيب العلاقات'));
         for(const [v,l] of [['type',t('By relationship','حسب العلاقة')],['name',t('By character','حسب الشخصية')],['value',t('Highest value first','أعلى قيمة أولاً')]]){const option=element('option',l);option.value=v;sort.append(option);}
-        sort.value=relationshipSort;query.dir=ar?'rtl':'ltr';sort.dir=ar?'rtl':'ltr';const searchbox=element('div',null,'rel-search');searchbox.append(element('span','⌕'),query);toolbar.append(searchbox,element('span',t('Sort:','الترتيب:')),sort);body.append(toolbar,split);
+        sort.value=relationshipSort;query.dir=ar?'rtl':'ltr';sort.dir=ar?'rtl':'ltr';const searchbox=element('div',null,'rel-search');searchbox.append(element('span','⌕'),query);toolbar.append(searchbox,element('span',t('Sort:','الترتيب:')),choiceButton(sort));body.append(toolbar,split);
         split.append(left,right);
         const roster=element('div',null,'rel-roster');left.append(roster);
         const renderRows=()=>{
@@ -424,12 +473,12 @@
     }
     function close(){
         if(!host)return;
-        host.remove();host=null;pendingText=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
+        host.remove();host=null;pendingText=null;dismissChoice=null;window.removeEventListener('keydown',keys,true);window.removeEventListener('keyup',keys,true);
         try{window.PadPortHost?.cheatOverlay?.(false);}catch(_){}
         try{triggerFocus?.focus?.({preventScroll:true});}catch(_){}
         window.PadPort?.resume?.();
     }
-    function back(){const modal=ui?.querySelector('.veil');if(host&&modal){modal.remove();return true;}if(!host)return false;close();return true;}
+    function back(){const modal=ui?.querySelector('.veil');if(host&&modal){if(modal.classList.contains('choice-veil')&&dismissChoice)dismissChoice();else modal.remove();return true;}if(!host)return false;close();return true;}
     function open(){
         if(host)return true;if(!document.body)return false;
         window.PadPort?.pause?.();triggerFocus=document.activeElement;active='home';
@@ -453,6 +502,15 @@
         window.addEventListener('keydown',keys,true);window.addEventListener('keyup',keys,true);render();ui.focus();window.PadPortHost?.cheatOverlay?.(true);return true;
     }
     const STYLES=`
+    .shell button.choice-trigger{width:100%;min-width:0;min-height:2em;padding:.18em .43em;background:#10091e;border-color:#634488;display:flex;align-items:center;justify-content:space-between;gap:.24em;text-align:start}
+    .choice-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.choice-arrow{color:#e3bee9;flex:none}
+    .select-art .choice-trigger,.action-targets .choice-trigger{min-width:0;flex:1}.mode .choice-trigger{width:auto}.rel-toolbar .choice-trigger{min-width:8em}
+    .choice-veil .choice-panel{width:min(90%,560px);height:min(90%,520px);min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.42em;padding:.62em;background:#211137;border:1px solid #ad65d5;border-radius:.73em;box-shadow:0 0 1.4em #a553e275}
+    .choice-panel h3{margin:0;padding:.1em .25em;color:#edccfb}.choice-panel input{width:100%;border:1px solid #78509b;background:#11091f;color:#fff;border-radius:.38em;padding:.35em .55em}
+    .choice-list{display:flex;flex-direction:column;align-items:stretch;gap:.23em;overflow:auto;overscroll-behavior:contain;min-height:0;padding:.14em}
+    .choice-list .choice-option{display:flex;align-items:center;text-align:start;gap:.55em;min-height:2.35em;flex:none;background:#24143f;padding:.24em .5em}.choice-option .db-icon:empty{display:none}.choice-option span:nth-last-child(2){min-width:0;flex:1;overflow-wrap:anywhere}.choice-option small{flex:none;color:#d8bde7}
+    .choice-list .choice-option[aria-pressed=true]{border-color:#e5a6ff;background:#4d2673}.choice-cancel{justify-self:end;min-width:6em}
+
     :host{font-family:system-ui,Arial,sans-serif;color:#f4e9ff;background:#10062355;display:grid;place-items:center;box-sizing:border-box}
     *,*::before,*::after{box-sizing:border-box}button,input,select{font:inherit}button{cursor:pointer}
     .shell{position:relative;width:min(68vw,1060px);height:min(86vh,730px);transform:translate(2.5vw,-3vh);display:grid;grid-template-rows:auto minmax(0,1fr) auto;
