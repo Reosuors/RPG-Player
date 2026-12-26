@@ -18,7 +18,17 @@ final class LocalCheats {
     }
     static void result(Activity activity,String status){
         if(activity.isDestroyed()||activity.isFinishing())return;
-        int message="done".equals(status)?R.string.cheats_done:"max".equals(status)?R.string.cheats_max:"unchanged".equals(status)?R.string.cheats_unchanged:R.string.cheats_unavailable;
+        int message=switch(status){
+            case "done" -> R.string.cheats_done;
+            case "max" -> R.string.cheats_max;
+            case "unchanged" -> R.string.cheats_unchanged;
+            case "wait-event" -> R.string.cheats_wait_event;
+            case "scene-changing" -> R.string.cheats_scene_changing;
+            case "map-only" -> R.string.cheats_map_only;
+            case "no-reply" -> R.string.cheats_no_reply;
+            case "modes-reset" -> R.string.cheats_modes_reset;
+            default -> R.string.cheats_unavailable;
+        };
         Toast.makeText(activity,message,Toast.LENGTH_SHORT).show();
     }
 }

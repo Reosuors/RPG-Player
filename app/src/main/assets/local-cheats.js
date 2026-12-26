@@ -1,27 +1,37 @@
 /* Opt-in primitive changes in stock local single-player engine state. Never writes saves. */
 ;(() => {
     const supported=()=>['MV','MZ'].includes(window.__PADPORT_CONFIG__?.engine);
-    const valid=()=>supported()
-        && typeof window.Scene_Map==='function' && window.SceneManager?._scene instanceof window.Scene_Map
-        && window.$gameMap && !window.$gameMap.isEventRunning?.() && !window.$gameMessage?.isBusy?.()
+    const isScene=name=>typeof window[name]==='function'&&window.SceneManager?._scene instanceof window[name];
+    const changing=()=>!!window.SceneManager?.isSceneChanging?.();
+    const busyMessage=()=>!!window.$gameMessage?.isBusy?.();
+    const valid=()=>supported() && isScene('Scene_Map')
+        && window.$gameMap && !window.$gameMap.isEventRunning?.() && !busyMessage() && !changing()
         && !window.$gamePlayer?.isTransferring?.()
         && window.$gameParty && Array.isArray(window.$gameParty.members?.()) && window.$gameParty.members().length>0;
-    function recoveryBattle(){
-        const scene=window.SceneManager?._scene, manager=window.BattleManager;
-        return supported() && typeof window.Scene_Battle==='function' && scene instanceof window.Scene_Battle
-            && window.$gameParty?.inBattle?.() && manager && !manager.isAborting?.() && !manager.isBattleEnd?.()
-            && !window.SceneManager?.isSceneChanging?.() && !window.$gameMessage?.isBusy?.()
-            && !window.$gameTroop?.isEventRunning?.() ? scene : null;
+    const inBattleScene=()=>isScene('Scene_Battle')&&window.$gameParty?.inBattle?.();
+    function battleState(){
+        const manager=window.BattleManager;
+        if(!supported()||!inBattleScene()||!manager)return 'unavailable';
+        if(changing()||manager.isAborting?.()||manager.isBattleEnd?.())return 'scene-changing';
+        if(busyMessage()||window.$gameTroop?.isEventRunning?.())return 'wait-event';
+        return 'ready';
+    }
+    function blockedState(){
+        if(!supported())return 'unavailable';
+        if(inBattleScene()){
+            const state=battleState();return state==='ready'?'map-only':state;
+        }
+        if(changing()||window.$gamePlayer?.isTransferring?.())return 'scene-changing';
+        if(isScene('Scene_Map')&&(busyMessage()||window.$gameMap?.isEventRunning?.()))return 'wait-event';
+        return 'unavailable';
     }
     const legalId=id=>Number.isSafeInteger(id)&&id>0&&id<=200000;
     const between=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
     const clean=s=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,64):'';
     const tables=()=>({item:window.$dataItems,weapon:window.$dataWeapons,armor:window.$dataArmors,state:window.$dataStates,skill:window.$dataSkills});
-    const MODE_OPTS={guard:1,encounters:1,speed:2,'free-skills':1,'keep-items':1,'strong-hits':1,'double-xp':1,'no-ambush':1};
+    const MODE_OPTS={guard:1,encounters:1,speed:2,'free-skills':1,'keep-items':1,'strong-hits':1,'double-xp':1,'no-ambush':1,'one-hit':1};
     const modeNames=Object.keys(MODE_OPTS), modes=Object.create(null), hooks=Object.create(null);
     for(const mode of modeNames){modes[mode]=0;hooks[mode]=false;}
-    const inBattleScene=()=>typeof window.Scene_Battle==='function'
-        && window.SceneManager?._scene instanceof window.Scene_Battle && window.$gameParty?.inBattle?.();
     const partyActorInBattle=actor=>inBattleScene()&&actor?.isActor?.()&&window.$gameParty.battleMembers?.().includes(actor);
     const canWalk=p=>valid()&&!p.isInVehicle?.()&&!p.isMoveRouteForcing?.()&&!p.isTransferring?.();
     function installModes(){
@@ -59,12 +69,15 @@
             action.executeHpDamage=function(target,value){
                 if(modes.guard&&value>0&&window.Scene_Battle&&window.SceneManager?._scene instanceof window.Scene_Battle
                     &&target?.isActor?.()&&window.$gameParty?.battleMembers?.().includes(target))value=0;
-                else if(modes['strong-hits']&&between(value,1,Math.floor(Number.MAX_SAFE_INTEGER/2))
+                else if((modes['one-hit']||modes['strong-hits'])&&between(value,1,Number.MAX_SAFE_INTEGER)
                     &&target?.isEnemy?.()&&window.$gameTroop?.members?.().includes(target)
-                    &&partyActorInBattle(this.subject?.()))value*=2;
+                    &&partyActorInBattle(this.subject?.())){
+                    if(modes['one-hit']&&between(target.hp,1,Number.MAX_SAFE_INTEGER))value=Math.max(value,target.hp);
+                    else if(modes['strong-hits']&&value<=Math.floor(Number.MAX_SAFE_INTEGER/2))value*=2;
+                }
                 return base.call(this,target,value);
             };
-            hooks.guard=true;hooks['strong-hits']=true;
+            hooks.guard=true;hooks['strong-hits']=true;hooks['one-hit']=true;
         }
         if(!hooks.encounters&&typeof player?.executeEncounter==='function'&&typeof player?.updateEncounterCount==='function'){
             const run=player.executeEncounter,tick=player.updateEncounterCount;
@@ -103,7 +116,11 @@
         return Number.isSafeInteger(before)&&Number.isSafeInteger(max)&&before>=0&&max>=before?[before,max]:null;
     }
     function list(kind){
-        if(!valid())return [];
+        if(kind==='modes'){
+            if(!valid()&&battleState()!=='ready')return blockedState();
+            installModes();return modeNames.map(k=>hooks[k]?modes[k]:-1);
+        }
+        if(!valid())return blockedState();
         if(kind==='gold')return goldRange(window.$gameParty)||[];
         const raw=tables();
         if(kind==='actor')return window.$gameParty.members().slice(0,32).flatMap(a=>{
@@ -117,9 +134,6 @@
             }
             return result;
         }
-        if(kind==='modes'){
-            installModes();return modeNames.map(k=>hooks[k]?modes[k]:-1);
-        }
         if(kind==='item')return rows(raw.item,e=>e.itypeId!==2);
         if(kind==='state')return rows(raw.state,e=>e.id!==1);
         if(kind==='weapon'||kind==='armor'||kind==='skill')return rows(raw[kind],()=>true);
@@ -127,8 +141,14 @@
     }
     function apply(action,id,actorId,value,expected){
         try {
-            const battle=action==='recover'?recoveryBattle():null;
-            if(!battle&&!valid())return 'unavailable';
+            if(action==='reset-modes'){
+                if(!supported())return 'unavailable';
+                for(const mode of modeNames)modes[mode]=0;
+                return 'modes-reset';
+            }
+            const sessionAction=Object.prototype.hasOwnProperty.call(MODE_OPTS,action);
+            const battle=(action==='recover'||sessionAction)&&battleState()==='ready'?window.SceneManager._scene:null;
+            if(!battle&&!valid())return blockedState();
             const party=window.$gameParty;
             if(action==='recover') {
                 const members=battle?party.battleMembers?.():party.members();
@@ -140,7 +160,7 @@
                     actor.setTp(actor.maxTp());
                 }
                 // Stock MV draws values into the window; MZ gauges read their battler every frame.
-                battle?.refreshStatus?.();
+                try {battle?.refreshStatus?.();} catch (_) {/* Presentation hooks must not turn a completed refill into an error. */}
                 return members.every(a=>a.hp===a.mhp&&a.mp===a.mmp&&a.tp===a.maxTp())?'done':'unavailable';
             }
             if(action==='gold'||action==='max-gold'){
@@ -153,7 +173,7 @@
                 party.gainGold(target-before);
                 return party.gold()===target?'done':'unavailable';
             }
-            if(Object.prototype.hasOwnProperty.call(MODE_OPTS,action)){
+            if(sessionAction){
                 installModes();if(!hooks[action]||!between(value,0,MODE_OPTS[action]))return 'unavailable';
                 if(modes[action]===value)return 'unchanged';
                 modes[action]=value;return 'done';

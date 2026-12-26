@@ -31,7 +31,7 @@ final class CheatCatalog {
         JSONArray body=new JSONArray().put(seq).put(type).put(verb).put(id).put(actor);
         if(value!=null)body.put(value);if(expected!=null)body.put(expected);
         send.accept(body.toString());
-        handler.postDelayed(()->{if(pending==seq){clear();if(!activity.isDestroyed()&&!activity.isFinishing())LocalCheats.result(activity,"unavailable");}},2300);
+        handler.postDelayed(()->{if(pending==seq){clear();if(!activity.isDestroyed()&&!activity.isFinishing())LocalCheats.result(activity,"no-reply");}},2300);
     }
     void reply(String payload){
         if(payload==null||payload.length()>50000||pending==0||activity.isDestroyed()||activity.isFinishing())return;
@@ -43,7 +43,7 @@ final class CheatCatalog {
     }
     private String text(int id){return activity.getString(id);}
     void open(){
-        int[] labels=expanded?new int[]{R.string.cheats_recover_mv_mz,R.string.cheats_currency,R.string.cheats_items,R.string.cheats_states,R.string.cheats_progression,R.string.cheats_session_modes,R.string.cheats_advanced}:
+        int[] labels=expanded?new int[]{R.string.cheats_recover_mv_mz,R.string.cheats_currency,R.string.cheats_items,R.string.cheats_states,R.string.cheats_progression,R.string.cheats_session_modes,R.string.cheats_advanced,R.string.cheats_reset_modes}:
             new int[]{R.string.cheats_recover,R.string.cheats_gold,R.string.cheats_items,R.string.cheats_states};
         String[] names=new String[labels.length];for(int i=0;i<labels.length;i++)names[i]=text(labels[i]);
         new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.cheats_title_game,title))
@@ -56,10 +56,12 @@ final class CheatCatalog {
                 else if(n==4)choose("actor",R.string.cheats_choose_actor,this::progression);
                 else if(n==5)modes();
                 else if(n==6)advanced();
+                else if(n==7)ask("apply","reset-modes",0,0,null,null,result->LocalCheats.result(activity,String.valueOf(result)));
             }).setNegativeButton(R.string.close,null).show();
     }
     private void currency(){
         ask("list","gold",0,0,null,null,data->{
+            if(data instanceof String status){LocalCheats.result(activity,status);return;}
             if(!(data instanceof JSONArray limits)||limits.length()!=2){LocalCheats.result(activity,"unavailable");return;}
             long balance=limits.optLong(0,-1),cap=limits.optLong(1,-1);
             if(balance<0||cap<balance||cap>9_007_199_254_740_991L){LocalCheats.result(activity,"unavailable");return;}
@@ -103,9 +105,10 @@ final class CheatCatalog {
     }
     private void modes(){
         ask("list","modes",0,0,null,null,data->{
+            if(data instanceof String status){LocalCheats.result(activity,status);return;}
             int[] titles={R.string.cheats_battle_guard,R.string.cheats_no_encounters,R.string.cheats_speed,R.string.cheats_free_skills,R.string.cheats_keep_items,
-                R.string.cheats_strong_hits,R.string.cheats_double_xp,R.string.cheats_no_ambush};
-            String[] verbs={"guard","encounters","speed","free-skills","keep-items","strong-hits","double-xp","no-ambush"};
+                R.string.cheats_strong_hits,R.string.cheats_double_xp,R.string.cheats_no_ambush,R.string.cheats_one_hit};
+            String[] verbs={"guard","encounters","speed","free-skills","keep-items","strong-hits","double-xp","no-ambush","one-hit"};
             if(!(data instanceof JSONArray current)||current.length()!=titles.length){LocalCheats.result(activity,"unavailable");return;}
             String[] options={text(R.string.cheats_mode_off),text(R.string.cheats_mode_on)};
             String[] speed={text(R.string.cheats_speed_normal),"1.25×","1.5×"};
@@ -157,6 +160,7 @@ final class CheatCatalog {
     }
     private void choose(String kind,int heading,Consumer<Entry> onPick){
         ask("list",kind,0,0,null,null,data->{
+            if(data instanceof String status){LocalCheats.result(activity,status);return;}
             ArrayList<Entry> entries=new ArrayList<>();
             if(data instanceof JSONArray rows)for(int i=0;i<Math.min(rows.length(),550);i++){
                 JSONArray row=rows.optJSONArray(i);if(row==null)continue;

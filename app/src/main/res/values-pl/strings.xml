@@ -189,6 +189,13 @@
     <string name="cheats_strong_hits">Podwój obrażenia HP zadawane wrogom</string>
     <string name="cheats_double_xp">Podwój doświadczenie za walkę</string>
     <string name="cheats_no_ambush">Bez losowych zasadzek</string>
+    <string name="cheats_one_hit">Pokonuj wrogów jednym trafieniem</string>
+    <string name="cheats_reset_modes">Wróć do zwykłej gry</string>
+    <string name="cheats_modes_reset">Wyłączono aktywne ułatwienia. Zdobyte zasoby oraz odnowione HP, MP i TP pozostają bez zmian.</string>
+    <string name="cheats_wait_event">Poczekaj na koniec dialogu lub wydarzenia i spróbuj ponownie.</string>
+    <string name="cheats_scene_changing">Poczekaj na koniec przejścia lub walki i spróbuj ponownie.</string>
+    <string name="cheats_map_only">Użyj tej opcji na mapie, poza walką.</string>
+    <string name="cheats_no_reply">Gra nie odpowiedziała. Wróć na chwilę do gry i spróbuj ponownie.</string>
     <string name="cheats_recover_mv_mz">Odnów HP, MP i TP drużyny</string>
     <string name="cheats_remove_state">Usuń efekt</string>
     <string name="cheats_state_for">%1$s: %2$s (%3$s)</string>

@@ -65,12 +65,17 @@ function verifyBattle(engine,dir){
         status.refresh=function(){this.drawGaugeAreaWithTp({x:0,y:0,width:330},active)};
         SceneManager._scene._statusWindow=status;
     `);
-    assert.equal(run(`PadPortLocalCheats.apply('gold')`),'unavailable');
-    assert.equal(run(`PadPortLocalCheats.list('actor').length`),0);
+    assert.equal(run(`PadPortLocalCheats.apply('gold')`),'map-only');
+    assert.equal(run(`PadPortLocalCheats.list('actor')`),'map-only');
     assert.equal(run(`PadPortLocalCheats.message('[7,"apply","recover",0,0]');JSON.stringify(reply)`),'[7,"done"]');
     assert.equal(run(`JSON.stringify([active,ally,bench,enemy].map(a=>[a.hp,a.mp,a.tp,a._states.length]))`),
         '[[150,36,100,0],[150,36,63,0],[8,3,9,1],[8,3,9,1]]');
-    if(dir&&engine==='MV')assert.equal(run('JSON.stringify(seen)'),'[1,1,1]');
+    if(dir&&engine==='MV'){
+        assert.equal(run('JSON.stringify(seen)'),'[1,1,1]');
+        run('status.refresh=()=>{throw Error("broken custom status panel");};active._hp=1;');
+        assert.equal(run(`PadPortLocalCheats.apply('recover')`),'done','a failed UI refresh does not misreport a successful refill');
+        assert.equal(run('active.hp'),150);
+    }
     if(dir&&engine==='MZ')assert.equal(run(`JSON.stringify(['hp','mp','tp'].map(type=>{
         const g=Object.assign(Object.create(Sprite_Gauge.prototype),{_statusType:type,_battler:ally});
         return [g.currentValue(),g.currentMaxValue()];
@@ -78,10 +83,13 @@ function verifyBattle(engine,dir){
 }
 test('battle refill mutates only participating actors and keeps other battle commands blocked',()=>verifyBattle('MV'));
 test('battle refill rejects dialogue, battle events, scene changes, ending, inactive battle and unsupported engines',()=>{
-    for(const gate of ["$gameMessage.isBusy=()=>true","$gameTroop.isEventRunning=()=>true","SceneManager.isSceneChanging=()=>true",
-        "BattleManager._phase='aborting'","BattleManager._phase='battleEnd'","$gameParty._inBattle=false","__PADPORT_CONFIG__.engine='XP'"]){
+    const cases=[["$gameMessage.isBusy=()=>true","wait-event"],["$gameTroop.isEventRunning=()=>true","wait-event"],
+        ["SceneManager.isSceneChanging=()=>true","scene-changing"],["BattleManager._phase='aborting'","scene-changing"],
+        ["BattleManager._phase='battleEnd'","scene-changing"],["$gameParty._inBattle=false","unavailable"],
+        ["__PADPORT_CONFIG__.engine='XP'","unavailable"]];
+    for(const [gate,status] of cases){
         const run=context('MZ');
-        assert.equal(run(`${gate};PadPortLocalCheats.apply('recover')`),'unavailable',gate);
+        assert.equal(run(`${gate};PadPortLocalCheats.apply('recover')`),status,gate);
         assert.equal(run('JSON.stringify([active.hp,active.mp,active.tp])'),'[8,3,9]',gate);
     }
 });
@@ -89,7 +97,7 @@ test('map refill works and covers the whole party; map events still block it',()
     const run=context('MZ');
     assert.equal(run(`SceneManager._scene=new Scene_Map();$gameParty._inBattle=false;PadPortLocalCheats.apply('recover')`),'done');
     assert.equal(run('JSON.stringify([bench.hp,bench.mp,bench.tp])'),'[150,36,100]');
-    assert.equal(run(`$gameMap.isEventRunning=()=>true;PadPortLocalCheats.apply('recover')`),'unavailable');
+    assert.equal(run(`$gameMap.isEventRunning=()=>true;PadPortLocalCheats.apply('recover')`),'wait-event');
 });
 for(const engine of ['MV','MZ']){
     const dir=process.env[`PADPORT_STOCK_${engine}_JS`];
@@ -166,7 +174,7 @@ function verifyExtras(engine,dir){
         var enemyAction=Object.assign(Object.create(action),{subject:()=>monster});
         var friend={hp:100,isActor:()=>true,isEnemy:()=>false,gainHp(value){this.hp+=value},onDamage:()=>{}};`);
     assert.equal(run(`BattleManager.onEncounter();BattleManager._surprise`),true);
-    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(5))`),'[0,0,0]');
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(5,8))`),'[0,0,0]');
     for(const mode of ['strong-hits','double-xp','no-ambush'])assert.equal(run(`PadPortLocalCheats.apply('${mode}',0,0,1)`),'done');
     assert.equal(run(`BattleManager.onEncounter();JSON.stringify([BattleManager._preemptive,BattleManager._surprise])`),'[false,false]');
     assert.equal(run(`BattleManager.makeRewards();BattleManager._rewards.exp`),44,'map calculations unchanged');
@@ -182,6 +190,31 @@ function verifyExtras(engine,dir){
     run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;`);
     assert.equal(run(`BattleManager.makeRewards();BattleManager._rewards.exp`),44);
     assert.equal(run(`action.executeHpDamage(monster,12);monster.hp`),60);
+
+    // In-battle controls can be reopened and applied instead of requiring a return to the map.
+    assert.equal(run(`PadPortLocalCheats.list('modes').at(-1)`),0);
+    assert.equal(run(`PadPortLocalCheats.apply('one-hit',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('strong-hits',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('guard',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('double-xp',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('free-skills',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('keep-items',0,0,1)`),'done');
+    assert.equal(run(`action.executeHpDamage(monster,0);monster.hp`),60,'zero damage is not a successful hit');
+    assert.equal(run(`enemyAction.executeHpDamage(monster,10);monster.hp`),50,'enemy attack is not boosted');
+    assert.equal(run(`action.executeHpDamage(monster,8);monster.hp`),0,'positive party damage reaches remaining enemy HP');
+    assert.equal(run(`PadPortLocalCheats.apply('recover')`),'done');
+    run(`active._hp=7;active._mp=5;active._tp=3;`);
+    assert.equal(run(`PadPortLocalCheats.apply('recover')`),'done','repeat refill works in an active battle');
+    run(`$gameMessage.isBusy=()=>true;`);
+    assert.equal(run(`PadPortLocalCheats.list('modes')`),'wait-event');
+    assert.equal(run(`PadPortLocalCheats.apply('recover')`),'wait-event');
+    assert.equal(run(`PadPortLocalCheats.message('[12,"apply","reset-modes",0,0]');JSON.stringify(reply)`),'[12,"modes-reset"]');
+    assert.equal(run(`JSON.stringify([$gameParty.gold(),bag,active.hp,active.mp,active.tp,active.level,active._skills])`),'[53,2,150,36,100,43,[3]]');
+    run(`$gameMessage.isBusy=()=>false;`);
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(3))`),'[0,0,0,0,0,0]');
+    assert.equal(run(`monster.hp=100;action.executeHpDamage(monster,8);monster.hp`),92);
+    assert.equal(run(`BattleManager.makeRewards();BattleManager._rewards.exp`),44);
+    assert.equal(run(`active.paySkillCost(spell);active.consumeItem(potion);JSON.stringify([active.mp,active.tp,bag])`),'[32,93,1]');
 }
 for(const engine of ['MV','MZ']){
     const dir=process.env[`PADPORT_STOCK_${engine}_JS`];

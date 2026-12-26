@@ -212,6 +212,13 @@
     <string name="cheats_strong_hits">Double HP damage to enemies</string>
     <string name="cheats_double_xp">Double battle EXP rewards</string>
     <string name="cheats_no_ambush">No random ambushes</string>
+    <string name="cheats_one_hit">Defeat enemies in one hit</string>
+    <string name="cheats_reset_modes">Return to normal play</string>
+    <string name="cheats_modes_reset">Ongoing cheats turned off. Earned resources and restored HP, MP and TP stay as they are.</string>
+    <string name="cheats_wait_event">Wait for the dialogue or scripted event to finish, then try again.</string>
+    <string name="cheats_scene_changing">Wait for the scene change or battle to finish, then try again.</string>
+    <string name="cheats_map_only">Use this option from the map, outside a battle.</string>
+    <string name="cheats_no_reply">The game did not reply. Return to it briefly, then retry.</string>
     <string name="cheats_recover_mv_mz">Restore party HP, MP and TP</string>
     <string name="cheats_gold">Add 1,000 currency</string>
     <string name="cheats_apply">Apply</string>
