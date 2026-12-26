@@ -1,7 +1,7 @@
 /* Offline Advanced Cheat Engine: supported fields only, no action auto-saves the game. */
 ;(() => {
     'use strict';
-    const config=window.__PADPORT_CONFIG__||{}, ar=config.language==='ar', t=(en,arabic)=>ar?arabic:en;
+    const config=window.__PADPORT_CONFIG__||{}, ar=/^ar(?:[-_]|$)/i.test(String(config.language||'')), t=(en,arabic)=>ar?arabic:en;
     if(!['MV','MZ'].includes(config.engine)||!window.PadPortLocalCheats)return;
     const runtime=window.PadPortLocalCheats, artFiles=new Set(Array.isArray(config.cheatArt)?config.cheatArt:[]);
     const kinds={actor:t('Characters','الشخصيات'),item:t('Items','الأدوات'),weapon:t('Weapons','الأسلحة'),armor:t('Armor','الدروع'),
@@ -11,6 +11,8 @@
         ['keep-items',t('Keep battle items','أدوات بلا استهلاك')],['strong-hits',t('Double damage','ضرر مضاعف')],
         ['double-xp',t('Double battle EXP','خبرة مضاعفة')],['no-ambush',t('No random ambushes','منع الكمائن')],['one-hit',t('One-hit defeats','هزيمة بضربة وحدة')]];
     const modeNames=new Set(modes.map(row=>row[0]));
+    const searchKey=value=>String(value).normalize('NFKD').toLocaleLowerCase().replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g,'').replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)&15));
+    const stats={HP:t('HP','الصحة'),MP:t('MP','السحر'),TP:t('TP','الطاقة')};
     const limited=(x,max)=>typeof x==='string'?x.slice(0,max):'';
     const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
     const nav=[['home','⌂',t('Home','الرئيسية')],['party','♟',t('Party','الفريق')],['inventory','▣',t('Inventory','المخزون')],
@@ -121,7 +123,7 @@
     function choiceButton(model,kind){
         const title=model.getAttribute('aria-label')||t('Options','الخيارات');
         const opened=button('',()=>openChoices(model,kind,opened,title),'choice-trigger');
-        const label=element('span',null,'choice-label'), arrow=element('span','⌄','choice-arrow');arrow.setAttribute('aria-hidden','true');
+        const label=element('bdi',null,'choice-label'), arrow=element('span','⌄','choice-arrow');arrow.setAttribute('aria-hidden','true');
         opened.append(label,arrow);opened.setAttribute('aria-haspopup','dialog');opened.setAttribute('aria-expanded','false');
         const sync=()=>{
             const chosen=model.selectedOptions[0]?.textContent||title;
@@ -142,12 +144,11 @@
         const heading=element('h3',title), query=field('search',t('Find by name or ID','ابحث بالاسم أو الرقم'));
         query.placeholder=t('Find by name or ID…','ابحث بالاسم أو الرقم…');query.autocomplete='off';
         const list=element('div',null,'choice-list');list.setAttribute('role','group');list.setAttribute('aria-label',title);
-        const filter=value=>String(value).normalize('NFKD').toLocaleLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[\u0660-\u0669\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)&15));
-        const all=[...model.options].map((op,index)=>({index,value:op.value,name:op.textContent,search:filter(op.textContent)}));
+        const all=[...model.options].map((op,index)=>({index,value:op.value,name:op.textContent,search:searchKey(op.textContent)}));
         let shown=60;
         function renderList(){
-            const q=filter(query.value.trim()).replace(/^#/,'');
-            const matches=all.filter(row=>!q||row.search.includes(q)||filter(row.value)===q);
+            const q=searchKey(query.value.trim()).replace(/^#/,'');
+            const matches=all.filter(row=>!q||row.search.includes(q)||searchKey(row.value)===q);
             list.replaceChildren();
             if(!matches.length)list.append(element('p',t('No matching options.','ما في خيارات مطابقة.')));
             for(const row of matches.slice(0,shown)){
@@ -157,7 +158,7 @@
                 opt.setAttribute('aria-pressed',String(row.index===model.selectedIndex));
                 opt.dataset.choiceValue=row.value;
                 if(kind)opt.append(entryArt(kind,Number(row.value),row.name));
-                opt.append(element('span',row.name),element('small',kind?'#'+row.value:''));list.append(opt);
+                const name=element('bdi',row.name,'choice-item-name'), id=element('small',kind?'#'+row.value:'');id.dir='ltr';opt.append(name,id);list.append(opt);
             }
             if(matches.length>shown)list.append(button(t('Show more','اعرض المزيد'),()=>{const index=shown;shown+=60;renderList();const next=list.querySelectorAll('.choice-option')[index];if(next)focusControl(next);},'quiet'));
         }
@@ -171,9 +172,9 @@
         const meters=runtime.status?.()?.meters||[];
         for(const [i,type] of ['HP','MP','TP'].entries()){
             const r=element('div',null,'stat'), values=meters[i], track=element('span',null,'track'), bar=element('span',null,'line '+type.toLowerCase());
-            if(Array.isArray(values)&&values[1]>0){bar.style.width=(100*values[0]/values[1])+'%';track.setAttribute('aria-label',type+' '+values.join(' / '));}
+            if(Array.isArray(values)&&values[1]>0){bar.style.width=(100*values[0]/values[1])+'%';track.setAttribute('aria-label',stats[type]+' '+values.join(' / '));}
             else bar.style.width='0%';
-            track.append(bar);r.append(pict(type.toLowerCase()),element('b',type),track);c.append(r);
+            track.append(bar);r.append(pict(type.toLowerCase()),element('b',stats[type]),track);c.append(r);
         }
         c.append(decorate(button(t('Restore now','استعادة الآن'),()=>{if(apply(t('Restore party','استعادة الفريق'),'recover')==='done')render();}),'refresh','↻'));return c;
     }
@@ -233,8 +234,8 @@
         const fieldSearch=field('search',t('Search by name or ID','ابحث بالاسم أو الرقم'));fieldSearch.placeholder=t('Search by name or ID…','ابحث بالاسم أو الرقم…');
         const list=element('div',null,'entries'); c.append(fieldSearch,list);body.append(c);
         const update=()=>{
-            list.replaceChildren();const q=fieldSearch.value.trim().toLocaleLowerCase();
-            const matches=Array.isArray(data)?data.filter(row=>String(row[1]).toLocaleLowerCase().includes(q)||String(row[0])===q):[];
+            list.replaceChildren();const q=searchKey(fieldSearch.value.trim()).replace(/^#/,'');
+            const matches=Array.isArray(data)?data.filter(row=>searchKey(row[1]).includes(q)||String(row[0])===q):[];
             for(const [id,name,value] of matches){
                 const row=element('div',null,'entry');if(['actor','item','weapon','armor','state','skill'].includes(kind))row.append(entryArt(kind,id,name));row.append(element('strong',name),element('small',`#${id}`));
                 if(kind==='switch')row.append(element('b',value?t('On','شغّال'):t('Off','مطفي')));
@@ -350,7 +351,6 @@
     }
     function relationPanel(){
         const banner=card(t('Character Relationship Editor','محرّر علاقات الشخصيات'),'♥','relation-banner');banner.classList.add('rel-banner');
-        if(ar)banner.querySelector('h3 span:last-child').append(element('small','Character Relationship Editor'));
         banner.append(element('small',t('Live values from this game','عرض وتعديل مستوى علاقاتك مع الشخصيات المدعومة.')));body.append(banner);
         const split=element('div',null,'relationcols'), left=card(t('Characters','الشخصيات'),'♟'), right=card(t('Relationship details','تفاصيل العلاقة'),'♡');
         const toolbar=element('div',null,'rel-toolbar'), query=field('search',t('Search character','ابحث عن شخصية'),relationshipQuery);
@@ -486,17 +486,17 @@
         // Stop at the overlay boundary, without preventDefault: stock MV/MZ document touch handlers suppress synthesized clicks.
         for(const type of ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointermove','pointerup','pointercancel','mousedown','mousemove','mouseup','click','dblclick','contextmenu','wheel'])
             host.addEventListener(type,event=>event.stopPropagation());
-        host.id='padport-cheat-engine';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
+        host.id='padport-cheat-engine';host.lang=ar?'ar':'en';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
         host.addEventListener('pointerdown',()=>ui.querySelector('[data-menu-focus]')?.removeAttribute('data-menu-focus'));
         const shadow=host.attachShadow({mode:'open'}), style=element('style',STYLES);shadow.append(style);
         ui=element('section',null,'shell');ui.tabIndex=-1;ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
-        const title=element('header'), name=element('h2');name.append(element('bdi',limited(config.title,90)),element('span',' | '+t('Cheat center','مركز الغش')));
+        const title=element('header'), name=element('h2');name.append(element('bdi',limited(config.title,90)),element('span',' | '+t('Cheat center','مركز الغش')));name.dir=ar?'rtl':'ltr';
         const chips=element('div',null,'chips');const engineChip=element('b','MV / MZ');engineChip.title=config.engine;engineChip.prepend(element('i','✦'));chips.append(engineChip,element('b',t('In game','داخل اللعبة')),element('b',limited(config.appVersion,25)));
         const closeTop=decorate(button('',close,'cross'),'close','×');closeTop.setAttribute('aria-label',t('Close','إغلاق'));title.append(name,chips,closeTop);
         const main=element('div',null,'interior'),rail=element('nav');rail.setAttribute('aria-label',t('Cheat sections','أقسام الغش'));
-        for(const [id,icon,label] of nav){const b=button('',()=>choose(id));b.dataset.section=id;b.append(pict(id,icon),element('span',label));rail.append(b);}
+        for(const [id,icon,label] of nav){const b=button('',()=>choose(id));b.dataset.section=id;b.append(pict(id,icon),element('span',label));b.querySelector('span:last-child').dir=ar?'rtl':'ltr';rail.append(b);}
         body=element('main');body.dir=ar?'rtl':'ltr';main.append(rail,body);
-        const foot=element('footer');notice=element('div',null,'notice');notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+        const foot=element('footer');notice=element('div',null,'notice');notice.dir=ar?'rtl':'ltr';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
         foot.append(decorate(button(t('Close','إغلاق'),close),'footer-close','×'),notice,decorate(button(t('Stop all modes','إيقاف كل الأوضاع'),()=>{apply(t('Return to normal','رجّع اللعب طبيعي'),'reset-modes');render();}),'reset','⊘'));
         ui.append(title,main,foot);shadow.append(ui);document.body.append(host);
         window.addEventListener('keydown',keys,true);window.addEventListener('keyup',keys,true);render();ui.focus();window.PadPortHost?.cheatOverlay?.(true);return true;
@@ -508,7 +508,7 @@
     .choice-veil .choice-panel{width:min(90%,560px);height:min(90%,520px);min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.42em;padding:.62em;background:#211137;border:1px solid #ad65d5;border-radius:.73em;box-shadow:0 0 1.4em #a553e275}
     .choice-panel h3{margin:0;padding:.1em .25em;color:#edccfb}.choice-panel input{width:100%;border:1px solid #78509b;background:#11091f;color:#fff;border-radius:.38em;padding:.35em .55em}
     .choice-list{display:flex;flex-direction:column;align-items:stretch;gap:.23em;overflow:auto;overscroll-behavior:contain;min-height:0;padding:.14em}
-    .choice-list .choice-option{display:flex;align-items:center;text-align:start;gap:.55em;min-height:2.35em;flex:none;background:#24143f;padding:.24em .5em}.choice-option .db-icon:empty{display:none}.choice-option span:nth-last-child(2){min-width:0;flex:1;overflow-wrap:anywhere}.choice-option small{flex:none;color:#d8bde7}
+    .choice-list .choice-option{display:flex;align-items:center;text-align:start;gap:.55em;min-height:2.35em;flex:none;background:#24143f;padding:.24em .5em}.choice-option .db-icon:empty{display:none}.choice-option .choice-item-name{min-width:0;flex:1;overflow-wrap:anywhere}.choice-option small{flex:none;color:#d8bde7}
     .choice-list .choice-option[aria-pressed=true]{border-color:#e5a6ff;background:#4d2673}.choice-cancel{justify-self:end;min-width:6em}
 
     :host{font-family:system-ui,Arial,sans-serif;color:#f4e9ff;background:#10062355;display:grid;place-items:center;box-sizing:border-box}
@@ -562,6 +562,7 @@
     nav button:not([aria-pressed=true]),.cross,.rel-row{box-shadow:none}
     .card{border-color:#50376e;background:linear-gradient(145deg,#291b47,#1a1133 74%,#1b1137);box-shadow:inset 0 0 .5em #422a6b30}
     .card h3{direction:ltr;text-align:start}.card h3 .pict{width:1.8em;height:1.8em}.card input,.card select,.card textarea,.mode select{background:#140e2c;border-color:#49326c}
+    :host([lang=ar]) .stat{grid-template-columns:1.16em 2.8em 1fr}
     .stat{grid-template-columns:1.16em 2.2em 1fr;gap:.42em;font-size:.92em}.stat .pict{width:1.12em;height:1.12em}.track,.line{height:.5em}.line.hp,.line.tp{background:linear-gradient(#72e986,#42bc60)}.line.mp{background:linear-gradient(#69ddff,#3ca9d1)}
     .action-targets{display:flex;align-items:center;gap:.38em}.action-targets>*{flex:1;min-width:0}.action-targets .select-art select{max-width:100%}
     .modegrid{direction:ltr;border:0;background:none;column-gap:1em;position:relative;padding:.1em .48em;isolation:isolate}
