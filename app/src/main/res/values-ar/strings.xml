@@ -201,6 +201,13 @@
     <string name="cheats_title">الغش</string>
     <string name="cheats_title_game">الغش: %1$s</string>
     <string name="cheats_recover">استعد صحة وطاقة الفريق</string>
+    <string name="cheats_custom_gold">أدخل مبلغاً</string>
+    <string name="cheats_max_gold">عبّي لحدّ اللعبة الأقصى</string>
+    <string name="cheats_gold_balance">المال: %1$d من %2$d. الإضافة تتوقف عند حد اللعبة.</string>
+    <string name="cheats_max_level">ارفع للمستوى الأقصى</string>
+    <string name="cheats_learn_skill">تعلّم مهارة</string>
+    <string name="cheats_free_skills">المهارات ما تستهلك MP أو TP بالقتال</string>
+    <string name="cheats_keep_items">لا تستهلك الأدوات بالقتال</string>
     <string name="cheats_recover_mv_mz">استعد صحة وطاقة الفريق (HP وMP وTP)</string>
     <string name="cheats_gold">أضف 1,000 من عملة اللعبة</string>
     <string name="cheats_apply">طبّق</string>

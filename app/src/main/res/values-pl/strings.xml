@@ -179,6 +179,13 @@
     <string name="cheats_max">Osiągnięto limit waluty.</string>
     <string name="cheats_no_entries">Nie ma tu zgodnych opcji. Spróbuj ponownie na mapie po wczytaniu gry.</string>
     <string name="cheats_recover">W pełni uzdrów drużynę</string>
+    <string name="cheats_custom_gold">Wpisz kwotę</string>
+    <string name="cheats_max_gold">Uzupełnij do limitu gry</string>
+    <string name="cheats_gold_balance">Złoto: %1$d / %2$d. Dodawanie nie przekracza limitu gry.</string>
+    <string name="cheats_max_level">Podnieś do maksymalnego poziomu</string>
+    <string name="cheats_learn_skill">Naucz umiejętności</string>
+    <string name="cheats_free_skills">Bez kosztu MP i TP w walce</string>
+    <string name="cheats_keep_items">Zachowuj przedmioty używane w walce</string>
     <string name="cheats_recover_mv_mz">Odnów HP, MP i TP drużyny</string>
     <string name="cheats_remove_state">Usuń efekt</string>
     <string name="cheats_state_for">%1$s: %2$s (%3$s)</string>

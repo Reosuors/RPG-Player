@@ -12,6 +12,7 @@ function context(engine,dir) {
     const prefix=engine==='MV'?'rpg':'rmmz';
     const stock=(file)=>fs.readFileSync(path.join(dir,`${prefix}_${file}.js`),'utf8');
     run('Number.prototype.clamp=function(min,max){return Math.min(Math.max(this,min),max)};');
+    if(engine==='MV')run('Array.prototype.contains=function(item){return this.indexOf(item)>=0};');
     run(`function Scene_Map(){}; function Scene_Battle(){}; var BattleManager={_phase:'input'};
         var SceneManager={_scene:new Scene_Battle(),isSceneChanging:()=>false};
         var $gameMessage={isBusy:()=>false}; var $gameTroop={isEventRunning:()=>false};
@@ -91,4 +92,71 @@ test('map refill works and covers the whole party; map events still block it',()
 for(const engine of ['MV','MZ']){
     const dir=process.env[`PADPORT_STOCK_${engine}_JS`];
     test(`stock ${engine} battle objects and gauge readers use restored HP, MP and TP`,{skip:!dir},()=>verifyBattle(engine,dir));
+}
+
+function verifyGold(run){
+    run(`SceneManager._scene=new Scene_Map();$gameParty._inBattle=false;$gameParty._gold=17;`);
+    const originalMax=run('$gameParty.maxGold()');
+    assert.ok(originalMax>99999);
+    assert.equal(run(`PadPortLocalCheats.apply('gold',0,0,200000)`),'done');
+    assert.equal(run('$gameParty.gold()'),200017);
+    run('$gameParty.maxGold=()=>5000000123;');
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('gold'))`),'[200017,5000000123]');
+    assert.equal(run(`PadPortLocalCheats.message('[11,"apply","gold",0,0,3000000000]');JSON.stringify(reply)`),'[11,"done"]');
+    assert.equal(run('$gameParty.gold()'),3000200017);
+    assert.equal(run(`PadPortLocalCheats.apply('gold',0,0,2.5)`),'unavailable');
+    assert.equal(run(`PadPortLocalCheats.apply('gold',0,0,9007199254740992)`),'unavailable');
+    assert.equal(run(`PadPortLocalCheats.apply('gold',0,0,0)`),'unavailable');
+    assert.equal(run(`PadPortLocalCheats.apply('max-gold')`),'done');
+    assert.equal(run('$gameParty.gold()'),5000000123);
+    assert.equal(run(`PadPortLocalCheats.apply('max-gold')`),'max');
+    run(`$gameParty._gold=17;$gameParty.maxGold=()=>53;`);
+    assert.equal(run(`PadPortLocalCheats.apply('gold',0,0,220000)`),'done');
+    assert.equal(run('$gameParty.gold()'),53);
+}
+test('gold honors large safe integer input and reads the current engine maximum at apply time',()=>{
+    const run=context('MZ');
+    run(`Object.assign($gameParty,{gold(){return this._gold},maxGold:()=>99999999,gainGold(amount){this._gold=Math.min(this.maxGold(),this._gold+amount)}})`);
+    verifyGold(run);
+});
+function verifyExtras(engine,dir){
+    const run=context(engine,dir);
+    verifyGold(run);
+    run(`var $dataSkills=[null,{id:1,name:'Fire'},null,{id:3,name:'Ice'}];
+        Object.assign(active,{_actorId:7,_skills:[],_level:3,maxLevel:()=>43,expForLevel:n=>n*100,
+            changeExp(amount,show){if(show)throw Error('forced messages');this._level=amount/100;}});
+        var DataManager={isItem:i=>i.kind==='item'};
+        var bag=4;
+        $gameParty.loseItem=(item,count)=>{bag-=count};
+        Object.defineProperty(active,'mcr',{value:1});Object.defineProperty(bench,'mcr',{value:1});
+        var spell={mpCost:4,tpCost:7},potion={kind:'item',consumable:true};`);
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('skill'))`),'[[1,"Fire"],[3,"Ice"]]');
+    assert.equal(run(`PadPortLocalCheats.apply('learn-skill',2,7)`),'unavailable');
+    assert.equal(run(`PadPortLocalCheats.apply('learn-skill',3,7)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('learn-skill',3,7)`),'unchanged');
+    assert.equal(run('JSON.stringify(active._skills)'),'[3]');
+    assert.equal(run(`PadPortLocalCheats.apply('max-level',1,7)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('max-level',1,7)`),'unchanged');
+    assert.equal(run('active.level'),43);
+    assert.equal(run(`JSON.stringify(PadPortLocalCheats.list('modes').slice(3))`),'[0,0]');
+    assert.equal(run(`active.canPaySkillCost(spell)`),false);
+    assert.equal(run(`PadPortLocalCheats.apply('free-skills',0,0,1)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('keep-items',0,0,1)`),'done');
+    assert.equal(run(`active.canPaySkillCost(spell)`),false,'modes do not affect the map');
+    run('active.consumeItem(potion)');assert.equal(run('bag'),3);
+    run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;`);
+    assert.equal(run(`active.canPaySkillCost(spell)`),true);
+    assert.equal(run(`bench.canPaySkillCost(spell)`),false,'bench not affected');
+    assert.equal(run(`Object.create(Game_Enemy.prototype).skillTpCost(spell)`),7,'enemies still pay');
+    run('active.paySkillCost(spell);active.consumeItem(potion)');
+    assert.equal(run(`JSON.stringify([active.mp,active.tp,bag])`),'[3,9,3]');
+    run(`SceneManager._scene=new Scene_Map();$gameParty._inBattle=false;`);
+    assert.equal(run(`PadPortLocalCheats.apply('free-skills',0,0,0)`),'done');
+    assert.equal(run(`PadPortLocalCheats.apply('keep-items',0,0,0)`),'done');
+    run(`SceneManager._scene=new Scene_Battle();$gameParty._inBattle=true;active._mp=18;active.paySkillCost(spell);active.consumeItem(potion);`);
+    assert.equal(run(`JSON.stringify([active.mp,active.tp,bag])`),'[14,2,2]');
+}
+for(const engine of ['MV','MZ']){
+    const dir=process.env[`PADPORT_STOCK_${engine}_JS`];
+    test(`stock ${engine}: custom/maximum gold, genuine actor skill/level methods, and reversible battle modes`,{skip:!dir},()=>verifyExtras(engine,dir));
 }

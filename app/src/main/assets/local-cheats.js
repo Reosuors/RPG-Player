@@ -16,12 +16,29 @@
     const legalId=id=>Number.isSafeInteger(id)&&id>0&&id<=200000;
     const between=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi;
     const clean=s=>typeof s==='string'?s.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,64):'';
-    const tables=()=>({item:window.$dataItems,weapon:window.$dataWeapons,armor:window.$dataArmors,state:window.$dataStates});
-    const modes={guard:0,encounters:0,speed:0}, hooks={guard:false,encounters:false,speed:false};
-    const MODE_OPTS={guard:1,encounters:1,speed:2};
+    const tables=()=>({item:window.$dataItems,weapon:window.$dataWeapons,armor:window.$dataArmors,state:window.$dataStates,skill:window.$dataSkills});
+    const MODE_OPTS={guard:1,encounters:1,speed:2,'free-skills':1,'keep-items':1};
+    const modeNames=Object.keys(MODE_OPTS), modes=Object.create(null), hooks=Object.create(null);
+    for(const mode of modeNames){modes[mode]=0;hooks[mode]=false;}
+    const partyActorInBattle=actor=>typeof window.Scene_Battle==='function'
+        && window.SceneManager?._scene instanceof window.Scene_Battle && actor?.isActor?.()
+        && window.$gameParty?.inBattle?.() && window.$gameParty.battleMembers?.().includes(actor);
     const canWalk=p=>valid()&&!p.isInVehicle?.()&&!p.isMoveRouteForcing?.()&&!p.isTransferring?.();
     function installModes(){
         const action=window.Game_Action?.prototype, player=window.Game_Player?.prototype;
+        const battlerBase=window.Game_BattlerBase?.prototype,battler=window.Game_Battler?.prototype;
+        if(!hooks['free-skills']&&typeof battlerBase?.skillMpCost==='function'&&typeof battlerBase?.skillTpCost==='function'){
+            for(const method of ['skillMpCost','skillTpCost']){
+                const normal=battlerBase[method];
+                battlerBase[method]=function(...args){return modes['free-skills']&&partyActorInBattle(this)?0:normal.apply(this,args);};
+            }
+            hooks['free-skills']=true;
+        }
+        if(!hooks['keep-items']&&typeof battler?.consumeItem==='function'){
+            const normal=battler.consumeItem;
+            battler.consumeItem=function(...args){if(!(modes['keep-items']&&partyActorInBattle(this)))return normal.apply(this,args);};
+            hooks['keep-items']=true;
+        }
         if(!hooks.guard&&typeof action?.executeHpDamage==='function'){
             const base=action.executeHpDamage;
             action.executeHpDamage=function(target,value){
@@ -62,8 +79,14 @@
         return sw&&typeof raw==='boolean'?{object,name:clean(names[id]),value:raw?1:0}:
             !sw&&between(raw,-1000000,1000000)?{object,name:clean(names[id]),value:raw}:null;
     }
+    function goldRange(party){
+        if(typeof party.gainGold!=='function'||typeof party.gold!=='function'||typeof party.maxGold!=='function')return null;
+        const before=party.gold(),max=party.maxGold();
+        return Number.isSafeInteger(before)&&Number.isSafeInteger(max)&&before>=0&&max>=before?[before,max]:null;
+    }
     function list(kind){
         if(!valid())return [];
+        if(kind==='gold')return goldRange(window.$gameParty)||[];
         const raw=tables();
         if(kind==='actor')return window.$gameParty.members().slice(0,32).flatMap(a=>{
             const id=a?.actorId?.(), name=clean(a?.name?.());return legalId(id)&&name?[[id,name,between(a.level,1,9999)?a.level:0]]:[];
@@ -77,11 +100,11 @@
             return result;
         }
         if(kind==='modes'){
-            installModes();return ['guard','encounters','speed'].map(k=>hooks[k]?modes[k]:-1);
+            installModes();return modeNames.map(k=>hooks[k]?modes[k]:-1);
         }
         if(kind==='item')return rows(raw.item,e=>e.itypeId!==2);
         if(kind==='state')return rows(raw.state,e=>e.id!==1);
-        if(kind==='weapon'||kind==='armor')return rows(raw[kind],()=>true);
+        if(kind==='weapon'||kind==='armor'||kind==='skill')return rows(raw[kind],()=>true);
         return [];
     }
     function apply(action,id,actorId,value,expected){
@@ -102,13 +125,15 @@
                 battle?.refreshStatus?.();
                 return members.every(a=>a.hp===a.mhp&&a.mp===a.mmp&&a.tp===a.maxTp())?'done':'unavailable';
             }
-            if(action==='gold'){
-                if(typeof party.gainGold!=='function'||typeof party.gold!=='function'||typeof party.maxGold!=='function')return 'unavailable';
-                const requested=value===undefined?1000:value,before=party.gold(),max=party.maxGold();
-                if(!between(requested,1,100000)||!Number.isSafeInteger(before)||!Number.isSafeInteger(max)||before<0||max<before)return 'unavailable';
+            if(action==='gold'||action==='max-gold'){
+                const range=goldRange(party);
+                if(!range)return 'unavailable';
+                const [before,max]=range,requested=action==='max-gold'?max-before:value===undefined?1000:value;
+                if(action==='gold'&&!between(requested,1,Number.MAX_SAFE_INTEGER))return 'unavailable';
                 if(before===max)return 'max';
-                party.gainGold(Math.min(requested,max-before));
-                return party.gold()>before?'done':'unavailable';
+                const target=before+Math.min(requested,max-before);
+                party.gainGold(target-before);
+                return party.gold()===target?'done':'unavailable';
             }
             if(Object.prototype.hasOwnProperty.call(MODE_OPTS,action)){
                 installModes();if(!hooks[action]||!between(value,0,MODE_OPTS[action]))return 'unavailable';
@@ -131,11 +156,18 @@
             }
             const actor=legalId(actorId)?party.members().find(a=>a?.actorId?.()===actorId):null;
             if(!actor)return 'unavailable';
-            if(action==='level'){
+            if(action==='learn-skill'){
+                const skill=window.$dataSkills?.[id];
+                if(!skill||skill.id!==id||!clean(skill.name)||typeof actor.learnSkill!=='function'||typeof actor.isLearnedSkill!=='function')return 'unavailable';
+                if(actor.isLearnedSkill(id))return 'unchanged';
+                actor.learnSkill(id);return actor.isLearnedSkill(id)?'done':'unavailable';
+            }
+            if(action==='level'||action==='max-level'){
                 const level=actor.level,max=actor.maxLevel?.();
-                if(!between(level,1,9999)||!between(max,level,9999)||!between(value,1,10)||typeof actor.changeLevel!=='function')return 'unavailable';
+                if(!between(level,1,9999)||!between(max,level,9999)||(action==='level'&&!between(value,1,10))||typeof actor.changeLevel!=='function')return 'unavailable';
                 if(level>=max)return 'unchanged';
-                actor.changeLevel(Math.min(max,level+value),false);return actor.level>level?'done':'unchanged';
+                const target=action==='max-level'?max:Math.min(max,level+value);
+                actor.changeLevel(target,false);return actor.level===target?'done':'unavailable';
             }
             if(action==='exp'){
                 const before=actor.currentExp?.(),maxLevel=actor.maxLevel?.(),max=between(maxLevel,1,9999)?actor.expForLevel?.(maxLevel):null;

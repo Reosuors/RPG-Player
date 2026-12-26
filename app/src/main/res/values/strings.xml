@@ -202,6 +202,13 @@
     <string name="cheats_title">Cheats</string>
     <string name="cheats_title_game">Cheats: %1$s</string>
     <string name="cheats_recover">Fully restore the party</string>
+    <string name="cheats_custom_gold">Enter an amount</string>
+    <string name="cheats_max_gold">Fill to game maximum</string>
+    <string name="cheats_gold_balance">Gold: %1$d / %2$d. Adding gold stops at the game limit.</string>
+    <string name="cheats_max_level">Raise to max level</string>
+    <string name="cheats_learn_skill">Learn a skill</string>
+    <string name="cheats_free_skills">No MP or TP cost in battle</string>
+    <string name="cheats_keep_items">Keep items used in battle</string>
     <string name="cheats_recover_mv_mz">Restore party HP, MP and TP</string>
     <string name="cheats_gold">Add 1,000 currency</string>
     <string name="cheats_apply">Apply</string>

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.LongConsumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -25,7 +26,7 @@ final class CheatCatalog {
     CheatCatalog(Activity activity,String title,Consumer<String> send){this(activity,title,send,true);}
     CheatCatalog(Activity activity,String title,Consumer<String> send,boolean expanded){this.activity=activity;this.title=title;this.send=send;this.expanded=expanded;}
     void clear(){pending=0;receive=null;}
-    private void ask(String type,String verb,int id,int actor,Integer value,Integer expected,Consumer<Object> callback){
+    private void ask(String type,String verb,int id,int actor,Number value,Integer expected,Consumer<Object> callback){
         int seq=serial=serial>=199999?1:serial+1;pending=seq;receive=callback;
         JSONArray body=new JSONArray().put(seq).put(type).put(verb).put(id).put(actor);
         if(value!=null)body.put(value);if(expected!=null)body.put(expected);
@@ -48,8 +49,7 @@ final class CheatCatalog {
         new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.cheats_title_game,title))
             .setItems(names,(d,n)->{
                 if(n==0)confirm(names[n],"recover",0,0,null,null,false);
-                else if(n==1&&expanded)number(R.string.cheats_currency,names[n],1000,1,100000,value->
-                    confirm(activity.getString(R.string.cheats_add_amount,names[n],value),"gold",0,0,value,null,false));
+                else if(n==1&&expanded)currency();
                 else if(n==1)confirm(names[n],"gold",0,0,null,null,false);
                 else if(n==2)items();
                 else if(n==3)choose("actor",R.string.cheats_choose_actor,actor->states(actor.id(),actor.name()));
@@ -57,6 +57,22 @@ final class CheatCatalog {
                 else if(n==5)modes();
                 else if(n==6)advanced();
             }).setNegativeButton(R.string.close,null).show();
+    }
+    private void currency(){
+        ask("list","gold",0,0,null,null,data->{
+            if(!(data instanceof JSONArray limits)||limits.length()!=2){LocalCheats.result(activity,"unavailable");return;}
+            long balance=limits.optLong(0,-1),cap=limits.optLong(1,-1);
+            if(balance<0||cap<balance||cap>9_007_199_254_740_991L){LocalCheats.result(activity,"unavailable");return;}
+            if(balance==cap){LocalCheats.result(activity,"max");return;}
+            String[] choices={text(R.string.cheats_custom_gold),text(R.string.cheats_max_gold)};
+            new AlertDialog.Builder(activity).setTitle(R.string.cheats_currency)
+                .setMessage(activity.getString(R.string.cheats_gold_balance,balance,cap))
+                .setPositiveButton(choices[0],(d,n)->wholeNumber(R.string.cheats_custom_gold,
+                    activity.getString(R.string.cheats_gold_balance,balance,cap),Math.min(1000,cap-balance),1,9_007_199_254_740_991L,
+                    value->confirm(activity.getString(R.string.cheats_add_amount,text(R.string.cheats_currency),value),"gold",0,0,value,null,false)))
+                .setNeutralButton(choices[1],(d,n)->confirm(choices[1],"max-gold",0,0,null,null,false))
+                .setNegativeButton(R.string.cancel,null).show();
+        });
     }
     private record Entry(int id,String name,int current){}
     private void items(){
@@ -76,21 +92,24 @@ final class CheatCatalog {
             .setNegativeButton(R.string.cancel,null).show();
     }
     private void progression(Entry actor){
-        int[] labels={R.string.cheats_add_level,R.string.cheats_add_exp};
-        new AlertDialog.Builder(activity).setTitle(actor.name()).setItems(new String[]{text(labels[0]),text(labels[1])},(d,n)->
-            number(labels[n],actor.name(),n==0?1:500,1,n==0?10:1000000,value->
-                confirm(activity.getString(R.string.cheats_add_amount,text(labels[n]),value)+"\n"+actor.name(),n==0?"level":"exp",1,actor.id(),value,null,false)))
-            .setNegativeButton(R.string.cancel,null).show();
+        int[] labels={R.string.cheats_add_level,R.string.cheats_add_exp,R.string.cheats_max_level,R.string.cheats_learn_skill};
+        String[] options=new String[labels.length];for(int i=0;i<labels.length;i++)options[i]=text(labels[i]);
+        new AlertDialog.Builder(activity).setTitle(actor.name()).setItems(options,(d,n)->{
+            if(n==2)confirm(options[n]+"\n"+actor.name(),"max-level",1,actor.id(),null,null,false);
+            else if(n==3)choose("skill",labels[n],skill->confirm(options[n]+": "+skill.name()+"\n"+actor.name(),"learn-skill",skill.id(),actor.id(),null,null,false));
+            else number(labels[n],actor.name(),n==0?1:500,1,n==0?10:1000000,value->
+                confirm(activity.getString(R.string.cheats_add_amount,text(labels[n]),value)+"\n"+actor.name(),n==0?"level":"exp",1,actor.id(),value,null,false));
+        }).setNegativeButton(R.string.cancel,null).show();
     }
     private void modes(){
         ask("list","modes",0,0,null,null,data->{
-            if(!(data instanceof JSONArray current)||current.length()!=3){LocalCheats.result(activity,"unavailable");return;}
-            int[] titles={R.string.cheats_battle_guard,R.string.cheats_no_encounters,R.string.cheats_speed};
-            String[] verbs={"guard","encounters","speed"};
+            if(!(data instanceof JSONArray current)||current.length()!=5){LocalCheats.result(activity,"unavailable");return;}
+            int[] titles={R.string.cheats_battle_guard,R.string.cheats_no_encounters,R.string.cheats_speed,R.string.cheats_free_skills,R.string.cheats_keep_items};
+            String[] verbs={"guard","encounters","speed","free-skills","keep-items"};
             String[] options={text(R.string.cheats_mode_off),text(R.string.cheats_mode_on)};
             String[] speed={text(R.string.cheats_speed_normal),"1.25×","1.5×"};
-            String[] names=new String[3];
-            for(int i=0;i<3;i++){
+            String[] names=new String[titles.length];
+            for(int i=0;i<titles.length;i++){
                 int mode=current.optInt(i,-1);String[] values=i==2?speed:options;
                 names[i]=text(titles[i])+"  ·  "+(mode>=0&&mode<values.length?values[mode]:text(R.string.cheats_unavailable));
             }
@@ -122,13 +141,16 @@ final class CheatCatalog {
             .setNegativeButton(R.string.cancel,null).show();
     }
     private void number(int heading,String name,int initial,int min,int max,IntConsumer next){
+        wholeNumber(heading,name,initial,min,max,value->next.accept((int)value));
+    }
+    private void wholeNumber(int heading,String name,long initial,long min,long max,LongConsumer next){
         LinearLayout box=Ui.column(activity);box.addView(Ui.text(activity,name,15,Ui.TEXT));
         EditText input=new EditText(activity);input.setSingleLine();input.setInputType(InputType.TYPE_CLASS_NUMBER|(min<0?InputType.TYPE_NUMBER_FLAG_SIGNED:0));
-        input.setText(Integer.toString(initial));input.selectAll();input.setContentDescription(text(heading));box.addView(input);
+        input.setText(Long.toString(initial));input.selectAll();input.setContentDescription(text(heading));box.addView(input);
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle(heading).setView(Ui.dialogContent(activity,box))
             .setPositiveButton(R.string.cheats_continue,null).setNegativeButton(R.string.cancel,null).show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
-            try{int value=Integer.parseInt(input.getText().toString().trim());if(value<min||value>max)throw new NumberFormatException();dialog.dismiss();next.accept(value);}
+            try{long value=Long.parseLong(input.getText().toString().trim());if(value<min||value>max)throw new NumberFormatException();dialog.dismiss();next.accept(value);}
             catch(NumberFormatException fail){input.setError(activity.getString(R.string.cheats_enter_range,min,max));}
         });
     }
@@ -168,9 +190,9 @@ final class CheatCatalog {
             list.setOnItemClickListener((listView,view,n,id)->{Entry picked=filtered.get(n);dialog.dismiss();onPick.accept(picked);});
         });
     }
-    private void confirm(String label,String action,int id,int actor,Integer value,Integer expected,boolean sessionOnly){
+    private void confirm(String label,String action,int id,int actor,Number value,Integer expected,boolean sessionOnly){
         new AlertDialog.Builder(activity).setTitle(label).setMessage(sessionOnly?R.string.cheats_session_warning:
-            action.equals("level")||action.equals("exp")?R.string.cheats_level_warning:R.string.cheats_warning).setNegativeButton(R.string.cancel,null)
+            (action.equals("level")||action.equals("exp")||action.equals("max-level"))?R.string.cheats_level_warning:R.string.cheats_warning).setNegativeButton(R.string.cancel,null)
             .setPositiveButton(R.string.cheats_apply,(d,n)->ask("apply",action,id,actor,value,expected,result->LocalCheats.result(activity,String.valueOf(result)))).show();
     }
 }
