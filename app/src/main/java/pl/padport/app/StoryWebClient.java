@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** One read-only synthetic origin per story folder. No direct bridge from imported JS to Java. */
+/** One read-only synthetic origin per story. No direct bridge from imported JS to Java. */
 final class StoryWebClient extends WebViewClient {
     // Exports include local scripts and styles. Remote networking, frames and workers are not needed.
     static final String CSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; "
@@ -26,8 +26,8 @@ final class StoryWebClient extends WebViewClient {
     Runnable start=()->{}, ready=()->{}, failed=()->{};
     StoryWebClient(GameSource story,RenPyDesktopRunner desktop){
         this.story=story;this.desktop=desktop;renpy=story.isRenPy();
-        if(story.isRenPyDesktop()!=(desktop!=null))throw new IllegalArgumentException("Missing desktop runner");
-        host=(desktop!=null?"rd":renpy?"rp":"vn")+story.id+".padport.invalid";
+        if(story.usesTrustedRunner()!=(desktop!=null))throw new IllegalArgumentException("Missing trusted runner");
+        host=(story.isRenPyApk()?"ra":desktop!=null?"rd":renpy?"rp":"vn")+story.id+".padport.invalid";
         entry="https://"+host+"/"+Uri.encode(story.webEntry);
     }
     private boolean owns(Uri uri){return "https".equals(uri.getScheme())&&host.equals(uri.getHost())&&uri.getPort()==-1&&uri.getUserInfo()==null;}

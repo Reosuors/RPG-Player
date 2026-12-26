@@ -28,6 +28,9 @@ final class GameSource {
     int rgss;
     volatile FolderSaves.Candidate autoFolderSaves;
     boolean manualFolderSaves; // activity thread only
+    static final String RENPY_APK="Ren'Py APK";
+    final String apkFingerprint;
+    final RenPyContentImport.TrustedRuntime apkRuntime;
     static final String RENPY_DESKTOP="Ren'Py Desktop";
     static final String RENPY_MARKER="game/script_version.txt";
     private static final int MAX_DOCUMENTS=26000;
@@ -39,9 +42,17 @@ final class GameSource {
 
     GameSource(Context c,Uri uri) throws Exception {this(c,uri,DocumentsContract.getTreeDocumentId(uri));}
     GameSource(Context c,Uri tree,String root) throws Exception {
-        context=c;this.tree=tree;rootDocumentId=root;
+        context=c;this.tree=tree;rootDocumentId=root;apkFingerprint=null;apkRuntime=null;
         Uri identity=root.equals(DocumentsContract.getTreeDocumentId(tree))?tree:DocumentsContract.buildTreeDocumentUri(tree.getAuthority(),root);
         id=identity(identity.toString());
+    }
+    static GameSource forApk(Context context,Uri document,String title,String fingerprint,RenPyContentImport.TrustedRuntime runtime)throws Exception {
+        return new GameSource(context,document,title,fingerprint,runtime);
+    }
+    private GameSource(Context c,Uri document,String name,String fingerprint,RenPyContentImport.TrustedRuntime runtime)throws Exception {
+        if(!"content".equals(document.getScheme())||!fingerprint.matches("[a-f0-9]{64}")||runtime==null)throw new IOException("Invalid package source");
+        context=c;tree=document;rootDocumentId=null;engine=RENPY_APK;apkFingerprint=fingerprint;apkRuntime=runtime;title=name;
+        id=identity("renpy-apk:"+fingerprint);
     }
     static String identity(String value) throws Exception {
         byte[] digest=MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
@@ -51,6 +62,8 @@ final class GameSource {
     }
     static GameSource forRecord(Context c,JSONObject metadata) throws Exception {
         Uri tree=Uri.parse(metadata.getString("uri"));
+        if(RENPY_APK.equals(metadata.optString("engine")))return forApk(c,tree,metadata.getString("title"),metadata.getString("archiveSha256"),
+            RenPyContentImport.TrustedRuntime.valueOf(metadata.getString("runner")));
         return new GameSource(c,tree,metadata.optString("rootDocumentId",DocumentsContract.getTreeDocumentId(tree)));
     }
     String origin() {return "https://g"+id+".padport.local";}
@@ -131,7 +144,9 @@ final class GameSource {
     }
     boolean isRenPyWeb(){return RenPyWebExport.ENGINE.equals(engine);}
     boolean isRenPyDesktop(){return RENPY_DESKTOP.equals(engine);}
-    boolean isRenPy(){return isRenPyWeb()||isRenPyDesktop();}
+    boolean isRenPyApk(){return RENPY_APK.equals(engine);}
+    boolean usesTrustedRunner(){return isRenPyDesktop()||isRenPyApk();}
+    boolean isRenPy(){return isRenPyWeb()||usesTrustedRunner();}
     boolean isVisualNovel(){return isTwine()||isRenPy();}
     boolean identifyRenPyDesktop(boolean shallow) throws IOException {
         if(!entries.containsKey(RENPY_MARKER)||!entries.keySet().stream().anyMatch(GameSource::desktopExe))return false;
@@ -254,6 +269,7 @@ final class GameSource {
     }
     JSONObject metadata() throws Exception {
         JSONObject result=new JSONObject().put("id",id).put("uri",tree.toString()).put("title",title).put("engine",engine).put("prefix",prefix);
+        if(isRenPyApk())return result.put("archiveSha256",apkFingerprint).put("runner",apkRuntime.name());
         if(!rootDocumentId.equals(DocumentsContract.getTreeDocumentId(tree)))result.put("rootDocumentId",rootDocumentId);
         if(isTwine())result.put("webEntry",webEntry);
         if(exec!=null) result.put("exec",exec).put("rgss",rgss);
@@ -301,6 +317,7 @@ final class GameSource {
     static GameSource restore(Context c,JSONObject metadata) throws Exception {
         GameSource s=forRecord(c,metadata);
         if(!s.id.equals(metadata.optString("id")))throw new IOException("Game folder identity changed");
+        if(s.isRenPyApk())return s; // Reopened and verified by RenPyApkSource before any runner is mounted.
         JSONObject index;
         try(InputStream in=new FileInputStream(s.indexFile())) {index=new JSONObject(new String(readBounded(c,in,32*1024*1024),StandardCharsets.UTF_8));}
         s.title=index.getString("title");s.engine=index.getString("engine");s.prefix=index.getString("prefix");

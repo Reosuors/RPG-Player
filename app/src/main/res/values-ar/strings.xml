@@ -346,5 +346,16 @@
     <string name="vn_renpy_open_failed">تعذّر فتح نسخة Ren’Py للويب. خَلّي كل الملفات بعد فك الضغط في المجلد المحدد.</string>
     <string name="vn_renpy_desktop_content">هذا المجلد لا يحتوي على لعبة كمبيوتر متوافقة مع Ren’Py 8.6.2، أو أن ملفات اللعبة أكبر من 96 ميبيبايت.</string>
     <string name="vn_renpy_desktop_runner">هذه النسخة لا تتضمن مشغّل ألعاب Ren’Py للكمبيوتر.</string>
-    <string name="vn_renpy_desktop_failed">تعذّر فتح لعبة Ren’Py للكمبيوتر. اختَر المجلد المفكوك اللي فيه ملف EXE ومجلد game. هذه النسخة تدعم ملفات الألعاب المتوافقة مع Ren’Py 8.6.2 حتى 96 ميبيبايت، وما بتشغّل ملفات APK.</string>
+    <string name="vn_renpy_desktop_failed">تعذّر فتح لعبة Ren’Py للكمبيوتر. اختَر المجلد المفكوك اللي فيه ملف EXE ومجلد game. هذه النسخة تدعم ملفات الألعاب المتوافقة مع Ren’Py 8.6.2 حتى 96 ميبيبايت.</string>
+    <string name="vn_add_folder">مجلد لعبة</string>
+    <string name="vn_add_renpy_apk">ملفات لعبة Ren’Py من APK</string>
+    <string name="vn_renpy_apk_choose">اختَر ملف ‎.apk‎ مستقل للعبة Ren’Py.</string>
+    <string name="vn_renpy_apk_file">لعبة Ren’Py من APK</string>
+    <string name="vn_renpy_apk_read">يحتاج RPG Player إلى إذن قراءة دائم لهذا الملف. اختَره مرة أخرى من تطبيق الملفات.</string>
+    <string name="vn_renpy_apk_missing_runner">هذه النسخة لا تتضمن إصدار مشغّل Ren’Py الموثوق الذي تحتاجه اللعبة.</string>
+    <string name="vn_renpy_apk_failed">تعذّر فتح لعبة Ren’Py من APK. اختَر ملفًا مستقلًا لم يتغيّر بإصدار Ren’Py 8.5.3 أو 8.6.2. الحدّ 256 ميبيبايت للملف و96 ميبيبايت لبيانات اللعبة. RPG Player لا يثبّت تطبيقات أندرويد ولا يشغّلها.</string>
+    <string name="vn_apk_keyboard">كتابة نص</string>
+    <string name="vn_apk_keyboard_hint">نص اللعبة</string>
+    <string name="vn_apk_keyboard_help">افتح أولًا خانة كتابة داخل اللعبة. بعدها اكتب النص هنا واضغط إدراج.</string>
+    <string name="vn_apk_keyboard_send">إدراج</string>
 </resources>

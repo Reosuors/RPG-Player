@@ -14,9 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** An app-owned Web runner; none of its executable bootstrap comes from a selected folder. */
+/** An app-owned Web runner; none of its executable bootstrap comes from a selected game. */
 final class RenPyDesktopRunner implements AutoCloseable {
-    private static final String ROOT="renpy-desktop-runtime/";
+    private static String root(RenPyContentImport.TrustedRuntime engine){
+        return switch(engine){
+            case RENPY_8_6_2 -> "renpy-desktop-runtime/";
+            case RENPY_8_5_3 -> "renpy-apk-runtime-8.5.3/";
+        };
+    }
     private static final String MANIFEST="verified.sha256";
     private static final String BOOT="bootstrap.zip";
     private static final Set<String> FILES=Set.of("index.html","renpy-pre.js","renpy.js","renpy.wasm","renpy.data","web-presplash.jpg",BOOT);
@@ -24,18 +29,27 @@ final class RenPyDesktopRunner implements AutoCloseable {
     private record Spec(byte[] digest,long length){}
     private final Context context;
     private final Path gameZip;
+    private final String root;
     private final Map<String,Spec> specs;
 
-    private RenPyDesktopRunner(Context context,Path gameZip,Map<String,Spec> specs){this.context=context;this.gameZip=gameZip;this.specs=specs;}
+    private RenPyDesktopRunner(Context context,Path gameZip,Map<String,Spec> specs,String root){this.context=context;this.gameZip=gameZip;this.specs=specs;this.root=root;}
 
     static boolean available(Context context){
-        try(InputStream ignored=context.getAssets().open(ROOT+MANIFEST)){return true;}
+        return available(context,RenPyContentImport.TrustedRuntime.RENPY_8_6_2);
+    }
+    static boolean available(Context context,RenPyContentImport.TrustedRuntime engine){
+        try(InputStream ignored=context.getAssets().open(root(engine)+MANIFEST)){return true;}
         catch(IOException ignored){return false;}
     }
 
     static RenPyDesktopRunner stage(Context context,RenPyContentImport.Source source)throws IOException {
-        RenPyContentImport.Plan plan=RenPyContentImport.inspect(source,RenPyContentImport.Layout.DESKTOP);
-        Map<String,Spec> specs=manifest(context);
+        return stage(context,source,RenPyContentImport.Layout.DESKTOP,RenPyContentImport.TrustedRuntime.RENPY_8_6_2);
+    }
+    static RenPyDesktopRunner stage(Context context,RenPyContentImport.Source source,RenPyContentImport.Layout layout,
+                                    RenPyContentImport.TrustedRuntime engine)throws IOException {
+        String root=root(engine);
+        RenPyContentImport.Plan plan=RenPyContentImport.inspect(source,layout,engine);
+        Map<String,Spec> specs=manifest(context,root);
         File cache=new File(context.getCacheDir(),"renpy-games");
         if(!cache.isDirectory()&&!cache.mkdirs())throw new IOException("Cannot open private game cache");
         // A forced app close can leave a uniquely-named temporary file. Never touch a recent session.
@@ -48,19 +62,19 @@ final class RenPyDesktopRunner implements AutoCloseable {
         File boot=null;boolean ready=false;
         try{
             boot=File.createTempFile("engine-",".zip",cache);
-            for(var e:specs.entrySet())verify(context,e.getKey(),e.getValue(),e.getKey().equals(BOOT)?boot.toPath():null);
-            RenPyContentImport.stage(source,RenPyContentImport.Layout.DESKTOP,boot.toPath(),specs.get(BOOT).digest(),game.toPath());
+            for(var e:specs.entrySet())verify(context,root,e.getKey(),e.getValue(),e.getKey().equals(BOOT)?boot.toPath():null);
+            RenPyContentImport.stage(source,layout,engine,boot.toPath(),specs.get(BOOT).digest(),game.toPath());
             ready=true;
-            return new RenPyDesktopRunner(context,game.toPath(),specs);
+            return new RenPyDesktopRunner(context,game.toPath(),specs,root);
         }finally{
             if(boot!=null)boot.delete();
             if(!ready)game.delete();
         }
     }
 
-    private static Map<String,Spec> manifest(Context context)throws IOException{
+    private static Map<String,Spec> manifest(Context context,String root)throws IOException{
         Map<String,Spec> map=new LinkedHashMap<>();long total=0;
-        try(InputStream in=context.getAssets().open(ROOT+MANIFEST)){
+        try(InputStream in=context.getAssets().open(root+MANIFEST)){
             String text=new String(GameSource.readBounded(in,2048),StandardCharsets.US_ASCII);
             for(String line:text.split("\n")){
                 String[] f=line.split(" ",-1);
@@ -74,10 +88,10 @@ final class RenPyDesktopRunner implements AutoCloseable {
         return map;
     }
 
-    private static void verify(Context context,String name,Spec spec,Path copy)throws IOException{
+    private static void verify(Context context,String root,String name,Spec spec,Path copy)throws IOException{
         final MessageDigest sha;
         try{sha=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException e){throw new IOException(e);}
-        try(InputStream in=context.getAssets().open(ROOT+name);
+        try(InputStream in=context.getAssets().open(root+name);
             java.io.OutputStream out=copy==null?null:Files.newOutputStream(copy)){
             long count=0;byte[] buf=new byte[16384];
             for(int n;(n=in.read(buf))!=-1;){
@@ -96,7 +110,7 @@ final class RenPyDesktopRunner implements AutoCloseable {
 
     InputStream open(String name)throws IOException{
         if(name.equals("game.zip"))return Files.newInputStream(gameZip);
-        if(!name.equals(BOOT)&&specs.containsKey(name))return context.getAssets().open(ROOT+name);
+        if(!name.equals(BOOT)&&specs.containsKey(name))return context.getAssets().open(root+name);
         throw new FileNotFoundException(name);
     }
 

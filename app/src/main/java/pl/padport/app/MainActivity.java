@@ -20,7 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends LocalizedActivity {
-    private static final int FOLDER=101,ARTWORK=102;
+    private static final int FOLDER=101,ARTWORK=102,RENPY_APK=103;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout root;
     private boolean scanning;
@@ -120,7 +120,7 @@ public class MainActivity extends LocalizedActivity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(slot>0)cp.setMarginStart(gap);
             if(i<count)line.addView(card(games.get(i),GameCard.Style.TILE,width>=540),cp);else{
                 int tileWidth=Math.max(70,(width-8*(columns-1))/columns);
-                Button add=Ui.button(this,"+\n"+getString(scanning?R.string.indexing:R.string.add_game_short),this::pickFolder);
+                Button add=Ui.button(this,"+\n"+getString(scanning?R.string.indexing:R.string.add_game_short),this::pickSource);
                 add.setTextColor(0xFFCEB8F2);add.setTextSize(15);add.setGravity(android.view.Gravity.CENTER);add.setPadding(dp(4),0,dp(4),0);
                 add.setBackground(Ui.surface(this,0xFF261D44,dp(8),true));add.setEnabled(!scanning);
                 cp.height=dp(Math.round(tileWidth*9f/16f)+64);line.addView(add,cp);
@@ -180,6 +180,16 @@ public class MainActivity extends LocalizedActivity {
         box.addView(Ui.text(this,R.string.library_hint,13,Ui.META));
         return box;
     }
+    private void pickSource(){
+        if(scanning)return;
+        new AlertDialog.Builder(this).setTitle(R.string.add_game_short)
+            .setItems(new CharSequence[]{getText(R.string.vn_add_folder),getText(R.string.vn_add_renpy_apk)},(d,n)->{
+                if(n==0){pickFolder();return;}
+                Intent choose=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+                choose.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try{startActivityForResult(choose,RENPY_APK);}catch(ActivityNotFoundException e){error(e);}
+            }).setNegativeButton(R.string.cancel,null).show();
+    }
     private void pickFolder(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
@@ -225,10 +235,15 @@ public class MainActivity extends LocalizedActivity {
             if(panel.getChildCount()>0)settings.addView(panel);
         Ui.menuDialog(this,game.optString("title"),
                     new String[]{getString(R.string.refresh_game),getString(R.string.card_artwork),getString(R.string.remove_game)},settings,(d,n)->{
-                if(n==0)scanOne(null,game);
+                if(n==0){
+                    if(GameSource.RENPY_APK.equals(game.optString("engine")))scanApk(Uri.parse(game.optString("uri")),game,false);
+                    else scanOne(null,game);
+                }
                 else if(n==1)artworkOptions(game);
                 else{
-                    Library.remove(this,game.optString("id"));show();
+                    Library.remove(this,game.optString("id"));
+                    if(GameSource.RENPY_APK.equals(game.optString("engine")))releaseUnusedApk(Uri.parse(game.optString("uri")));
+                    show();
                     // Native games keep a private copy of their files; saves stay for a later re-add.
                     if(!GameEngine.isWebGame(game))worker.execute(()->{
                         try{new RgssRuntime(getApplicationContext(),game.optString("id"),GameEngine.isClassicGame(game)).deleteGameCopy();}
@@ -275,6 +290,18 @@ public class MainActivity extends LocalizedActivity {
             });
             return;
         }
+        if(request==RENPY_APK){
+            if(scanning||result!=RESULT_OK||data==null||data.getData()==null)return;
+            Uri uri=data.getData();
+            try{
+                if(!"content".equals(uri.getScheme())||(data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION)==0)
+                    throw new SecurityException(getString(R.string.vn_renpy_apk_read));
+                boolean already=hasReadGrant(uri);
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                scanApk(uri,null,!already);
+            }catch(RuntimeException e){new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(R.string.vn_renpy_apk_read).setPositiveButton(R.string.ok,null).show();}
+            return;
+        }
         if(request==FOLDER && result==RESULT_OK && data!=null && data.getData()!=null) {
             try {
                 Uri uri=data.getData();
@@ -283,6 +310,33 @@ public class MainActivity extends LocalizedActivity {
                 scanPicked(uri,(data.getFlags()&Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=0);
             } catch(Exception e) {error(e);}
         }
+    }
+    private boolean hasReadGrant(Uri uri){
+        return getContentResolver().getPersistedUriPermissions().stream().anyMatch(p->p.getUri().equals(uri)&&p.isReadPermission());
+    }
+    private void releaseUnusedApk(Uri uri){
+        if(Library.all(this).stream().anyMatch(r->uri.toString().equals(r.optString("uri"))))return;
+        try{getContentResolver().releasePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
+    }
+    private void scanApk(Uri uri,JSONObject existing,boolean newGrant){
+        if(scanning)return;if(tab!=LauncherShell.HOME)tab=LauncherShell.LIBRARY;scanning=true;show();
+        worker.execute(()->{
+            try{
+                GameSource source=RenPyApkSource.select(getApplicationContext(),uri);
+                if(existing!=null&&!source.id.equals(existing.optString("id")))throw new java.io.IOException("APK changed");
+                JSONObject record=source.metadata();
+                runOnUiThread(()->{
+                    JSONObject prior=Library.get(this,source.id);Library.put(this,record);
+                    if(prior!=null&&!uri.toString().equals(prior.optString("uri")))releaseUnusedApk(Uri.parse(prior.optString("uri")));
+                    scanning=false;if(!isDestroyed()){show();Toast.makeText(this,getString(R.string.game_added,source.title),Toast.LENGTH_SHORT).show();}
+                });
+            }catch(Exception e){runOnUiThread(()->{
+                if(newGrant)releaseUnusedApk(uri);
+                scanning=false;if(isDestroyed())return;show();
+                String reason=e instanceof RenPyApkSource.ImportException?e.getMessage():getString(R.string.vn_renpy_apk_failed);
+                new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(reason).setPositiveButton(R.string.ok,null).show();
+            });}
+        });
     }
     private void scanPicked(Uri uri,boolean mayWrite) {
         if(scanning)return;if(tab!=LauncherShell.HOME)tab=LauncherShell.LIBRARY;scanning=true;show();

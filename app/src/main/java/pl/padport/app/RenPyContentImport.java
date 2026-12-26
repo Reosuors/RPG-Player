@@ -100,6 +100,11 @@ final class RenPyContentImport {
         return new Plan(layout,Collections.unmodifiableList(game),used);
     }
 
+    private static final String APK_PREFIX="assets/x-game/";
+    static boolean allowedAndroidRead(String name)throws IOException {
+        return name.startsWith(APK_PREFIX)&&gamePath(name.substring(APK_PREFIX.length()),Layout.ANDROID_ASSETS)!=null;
+    }
+
     /** A stock name mapping only, with no access to Android package runtime data or interpreter files. */
     private static String gamePath(String relative,Layout layout)throws IOException {
         String[] parts=components(relative);

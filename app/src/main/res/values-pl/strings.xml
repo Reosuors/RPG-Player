@@ -346,5 +346,16 @@
     <string name="vn_renpy_open_failed">Nie udało się otworzyć eksportu Ren’Py Web. Zachowaj wszystkie rozpakowane pliki w wybranym folderze. To nie obsługuje gier na komputer ani plików APK.</string>
     <string name="vn_renpy_desktop_content">Ten folder nie zawiera obsługiwanej gry komputerowej Ren’Py 8.6.2 albo pliki gry przekraczają 96 MiB.</string>
     <string name="vn_renpy_desktop_runner">Ta wersja nie zawiera środowiska uruchomieniowego gier komputerowych Ren’Py.</string>
-    <string name="vn_renpy_desktop_failed">Nie można otworzyć gry komputerowej Ren’Py. Wybierz rozpakowany folder z plikiem EXE i podfolderem game. Ta wersja obsługuje zgodne gry Ren’Py 8.6.2 do 96 MiB, ale nie pliki APK.</string>
+    <string name="vn_renpy_desktop_failed">Nie można otworzyć gry komputerowej Ren’Py. Wybierz rozpakowany folder z plikiem EXE i podfolderem game. Ta wersja obsługuje zgodne gry Ren’Py 8.6.2 do 96 MiB.</string>
+    <string name="vn_add_folder">Folder gry</string>
+    <string name="vn_add_renpy_apk">Pliki gry Ren’Py z APK</string>
+    <string name="vn_renpy_apk_choose">Wybierz samodzielny plik .apk gry Ren’Py.</string>
+    <string name="vn_renpy_apk_file">Gra Ren’Py z APK</string>
+    <string name="vn_renpy_apk_read">RPG Player potrzebuje stałego dostępu do odczytu tego APK. Wybierz je ponownie z aplikacji Pliki.</string>
+    <string name="vn_renpy_apk_missing_runner">Ta wersja nie zawiera wymaganego, zweryfikowanego środowiska Ren’Py.</string>
+    <string name="vn_renpy_apk_failed">Nie można otworzyć gry Ren’Py z APK. Wybierz niezmieniony, samodzielny APK Ren’Py 8.5.3 lub 8.6.2 o rozmiarze do 256 MiB i maksymalnie 96 MiB danych gry. RPG Player nie instaluje ani nie uruchamia aplikacji Android.</string>
+    <string name="vn_apk_keyboard">Wpisz tekst</string>
+    <string name="vn_apk_keyboard_hint">Tekst gry</string>
+    <string name="vn_apk_keyboard_help">Najpierw otwórz pole tekstowe w grze. Wpisz tekst tutaj i naciśnij Wstaw.</string>
+    <string name="vn_apk_keyboard_send">Wstaw</string>
 </resources>

@@ -24,3 +24,6 @@ app/libs/onnxruntime-android-1.22.0.aar
 
 # Ren'Py desktop runner generated from pinned official archives; no games here.
 app/src/main/assets/renpy-desktop-runtime/
+
+# Separate app-owned Web runtime for compatible Ren'Py APK game data.
+app/src/main/assets/renpy-apk-runtime-8.5.3/

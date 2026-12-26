@@ -347,5 +347,16 @@
     <string name="vn_renpy_open_failed">This Ren’Py Web export could not open. Keep all its extracted files in the selected folder.</string>
     <string name="vn_renpy_desktop_content">This folder is not a supported Ren’Py 8.6.2 desktop game, or exceeds 96 MiB of game files.</string>
     <string name="vn_renpy_desktop_runner">This build does not include the Ren’Py desktop runner.</string>
-    <string name="vn_renpy_desktop_failed">This Ren’Py desktop game could not open. Select the extracted folder containing the EXE and game subfolder. This build supports compatible Ren’Py 8.6.2 content up to 96 MiB, not Android APK files.</string>
+    <string name="vn_renpy_desktop_failed">This Ren’Py desktop game could not open. Select the extracted folder containing the EXE and game subfolder. This build supports compatible Ren’Py 8.6.2 content up to 96 MiB.</string>
+    <string name="vn_add_folder">Game folder</string>
+    <string name="vn_add_renpy_apk">Ren’Py APK game files</string>
+    <string name="vn_renpy_apk_choose">Choose a standalone .apk file for a Ren’Py game.</string>
+    <string name="vn_renpy_apk_file">Ren’Py APK game</string>
+    <string name="vn_renpy_apk_read">RPG Player needs lasting read access to this APK. Choose it from Files again.</string>
+    <string name="vn_renpy_apk_missing_runner">This build does not include the exact trusted Ren’Py runtime this game needs.</string>
+    <string name="vn_renpy_apk_failed">Could not open this Ren’Py APK. Choose an unchanged, standalone Ren’Py 8.5.3 or 8.6.2 APK, up to 256 MiB with up to 96 MiB of game data. RPG Player does not install or run Android apps.</string>
+    <string name="vn_apk_keyboard">Type text</string>
+    <string name="vn_apk_keyboard_hint">Game text</string>
+    <string name="vn_apk_keyboard_help">First open a text field in the game. Then enter text here and tap Insert.</string>
+    <string name="vn_apk_keyboard_send">Insert</string>
 </resources>

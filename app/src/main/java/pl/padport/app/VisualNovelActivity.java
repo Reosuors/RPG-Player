@@ -23,7 +23,7 @@ public final class VisualNovelActivity extends LocalizedActivity {
     private WebView web;
     private GameSource game;
     private RenPyDesktopRunner desktop;
-    private boolean renpyLaunch, desktopLaunch;
+    private boolean renpyLaunch, desktopLaunch, apkLaunch;
     private DialogueSession dialogue;
     private Button translation;
     private boolean ready, resumed, polling, error;
@@ -45,11 +45,12 @@ public final class VisualNovelActivity extends LocalizedActivity {
                 JSONObject record=id==null?null:Library.get(this,id);
                 if(!GameEngine.isVisualNovel(record))throw new IOException("Not a supported story entry");
                 boolean desktopEntry=GameSource.RENPY_DESKTOP.equals(record.optString("engine"));
-                runOnUiThread(()->desktopLaunch=desktopEntry);
+                boolean apkEntry=GameSource.RENPY_APK.equals(record.optString("engine"));
+                runOnUiThread(()->{desktopLaunch=desktopEntry;apkLaunch=apkEntry;});
                 GameSource data=GameSource.restore(this,record);
                 if(!data.isVisualNovel())throw new IOException("Story type changed");
                 RenPyDesktopRunner runner;
-                try{runner=data.isRenPyDesktop()?RenPyDesktopRunner.stage(getApplicationContext(),data.desktopSource()):null;}
+                try{runner=data.isRenPyApk()?RenPyApkSource.reopen(data):data.isRenPyDesktop()?RenPyDesktopRunner.stage(getApplicationContext(),data.desktopSource()):null;}
                 catch(IOException e){runOnUiThread(()->{renpyLaunch=data.isRenPy();showFailure();});return;}
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed()){closeRunner(runner);return;}
@@ -107,8 +108,10 @@ public final class VisualNovelActivity extends LocalizedActivity {
     }
     private void settings(){
         if(game.isRenPy()){
+            CharSequence[] items=game.isRenPyApk()?new CharSequence[]{getText(R.string.vn_apk_keyboard),getText(R.string.vn_exit)}:
+                new CharSequence[]{getText(R.string.vn_exit)};
             new AlertDialog.Builder(this).setTitle(R.string.vn_options)
-                .setItems(new CharSequence[]{getText(R.string.vn_exit)},(d,n)->finish())
+                .setItems(items,(d,n)->{if(game.isRenPyApk()&&n==0)typeInApkGame();else finish();})
                 .setNegativeButton(R.string.close,null).show();
             return;
         }
@@ -118,6 +121,23 @@ public final class VisualNovelActivity extends LocalizedActivity {
                 if(web!=null)web.getSettings().setTextZoom(textZoom);
                 getSharedPreferences("TwinePlayerActivity",MODE_PRIVATE).edit().putInt("zoom",textZoom).apply();
             }).setNegativeButton(R.string.close,null).show();
+    }
+    private void typeInApkGame(){
+        if(!ready||web==null||game==null||!game.isRenPyApk())return;
+        var input=new android.widget.EditText(this);input.setSingleLine(true);
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setHint(R.string.vn_apk_keyboard_hint);
+        var inset=Ui.column(this);inset.setPadding(dp(20),0,dp(20),0);inset.addView(input);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.vn_apk_keyboard).setMessage(R.string.vn_apk_keyboard_help)
+            .setView(inset).setNegativeButton(R.string.cancel,null).setPositiveButton(R.string.vn_apk_keyboard_send,(d,n)->{
+                if(!ready||web==null)return;
+                String command=RenPyApkTextInput.command(input.getText().toString());
+                if(command!=null)web.evaluateJavascript("window.renpy_exec?.("+LocalDialogue.quote(command)+")?.catch(()=>{})",null);
+            }).create();
+        dialog.setOnShowListener(d->{input.requestFocus();if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(
+            android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE|android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);});
+        dialog.show();
     }
     private void toggleTranslation(){
         if(game==null||!ready)return;
@@ -168,7 +188,7 @@ public final class VisualNovelActivity extends LocalizedActivity {
         if(isFinishing()||isDestroyed()||error)return;error=true;ready=false;
         if(dialogue!=null)dialogue.apply(false);
         if(web!=null){root.removeView(web);web.destroy();web=null;}
-        new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(desktopLaunch?R.string.vn_renpy_desktop_failed:renpyLaunch?R.string.vn_renpy_open_failed:R.string.vn_open_failed)
+        new AlertDialog.Builder(this).setTitle(R.string.launch_error).setMessage(apkLaunch?R.string.vn_renpy_apk_failed:desktopLaunch?R.string.vn_renpy_desktop_failed:renpyLaunch?R.string.vn_renpy_open_failed:R.string.vn_open_failed)
             .setPositiveButton(R.string.back,(d,n)->finish()).setOnCancelListener(d->finish()).show();
     }
     private static void closeRunner(RenPyDesktopRunner runner){
