@@ -144,11 +144,18 @@ final class FolderSaves {
         for(var dir:layout.dirs()){
             if(dir.duplicateIndex()){brokenIndex+=dir.files().size();continue;}
             if(dir.global()==null&&(!mv||version<=0)){missingIndex+=dir.files().size();continue;}
+            boolean indexBroken=false;
             try{
                 JSONArray info=null;
                 if(dir.global()!=null){
-                    byte[] raw=data.read(dir.global(),MAX_FILE);
-                    info=new JSONArray(mv?MvSaveCompression.decode(mvEncoded(raw),MAX_JSON):readMz(raw).json());
+                    try{
+                        byte[] raw=data.read(dir.global(),MAX_FILE);
+                        info=new JSONArray(mv?MvSaveCompression.decode(mvEncoded(raw),MAX_JSON):readMz(raw).json());
+                    }catch(Exception|StackOverflowError broken){
+                        // An index this build cannot read must not cost the player the saves beside it:
+                        // the slot payloads are still valid and are recovered below.
+                        info=null;indexBroken=true;
+                    }
                 }
                 for(var slot:dir.files().entrySet()){
                     int id=slot.getKey();JSONObject meta=info==null?null:info.optJSONObject(id);
@@ -160,7 +167,7 @@ final class FolderSaves {
                     // itself below, exactly like a missing index entry. Every missing MZ entry stays rejected.
                     boolean conflict=meta!=null&&(!title.equals(meta.optString("title",null))||(mv&&!"RPGMV".equals(meta.optString("globalId",null))));
                     if(conflict)meta=null;
-                    if(meta==null&&(!mv||(info!=null&&!info.isNull(id)&&!conflict))){missingIndex++;continue;}
+                    if(meta==null&&!indexBroken&&(!mv||(info!=null&&!info.isNull(id)&&!conflict))){missingIndex++;continue;}
                     try{
                         byte[] raw=data.read(slot.getValue(),MAX_FILE);
                         if(raw==null||raw.length>remaining){limited++;continue;}
@@ -177,6 +184,10 @@ final class FolderSaves {
                             meta=recoverMvInfo(payload,title,version,hasMap);
                             if(meta!=null)recovered++;
                         }
+                        if(meta==null&&indexBroken&&!mv){
+                            meta=recoverMzInfo(payload,title);
+                            if(meta!=null)recovered++;
+                        }
                         if(meta==null){invalid++;continue;}
                         JSONObject accepted=new JSONObject().put("id",id).put("metadata",meta).put(mv?"mv":"zip",encoded);
                         int size=accepted.toString().getBytes(StandardCharsets.UTF_8).length;
@@ -190,6 +201,20 @@ final class FolderSaves {
             ", missing index="+missingIndex+", unreadable index="+brokenIndex+", conflicting index="+wrongIndex+
             ", version mismatch="+wrongVersion+", unknown map="+unknownMap+", invalid="+invalid+
             ", duplicate="+ambiguous+", limit="+limited+", index recovered="+recovered);
+    }
+
+    /** MZ slot details rebuilt from the save payload when the index is missing or unreadable. */
+    private static JSONObject recoverMzInfo(JSONObject save,String title){
+        JSONObject system=save.optJSONObject("system");
+        if(system==null)return null;
+        long frames=system.optLong("_framesOnSave",-1);
+        if(frames<0)return null;
+        long total=frames/60,hours=total/3600,minutes=(total%3600)/60,seconds=total%60;
+        String playtime=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",hours,minutes,seconds);
+        try{
+            return new JSONObject().put("globalId","RPGMZ").put("title",title).put("playtime",playtime)
+                .put("timestamp",0L).put("characters",new JSONArray()).put("faces",new JSONArray());
+        }catch(Exception ignored){return null;}
     }
     private static JSONObject recoverMvInfo(JSONObject save,String title,int version,java.util.function.IntPredicate hasMap) throws Exception {
         JSONObject system=save.getJSONObject("system"),map=save.getJSONObject("map");

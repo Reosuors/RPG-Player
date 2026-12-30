@@ -47,13 +47,42 @@ final class FolderSaveStore implements SaveManager.Store {
                 if (parent == null) return null;
             }
         }
+        // The game may keep its saves beside the game folder or inside www/. Prefer a folder that
+        // really contains slot files, so the save manager lists the saves the game actually loads.
+        String first = null;
         for (String name : new String[]{"save", "saves", ".save", ".saves"}) {
             String found = child(store, tree, parent, name);
-            if (found != null) return found;
+            if (found == null) continue;
+            if (first == null) first = found;
+            if (hasSlotFile(store, tree, found)) return found;
         }
-        return null;
+        if (prefix.isEmpty()) {
+            String www = child(store, tree, parent, "www");
+            if (www != null) for (String name : new String[]{"save", "saves", ".save", ".saves"}) {
+                String found = child(store, tree, www, name);
+                if (found == null) continue;
+                if (hasSlotFile(store, tree, found)) return found;
+                if (first == null) first = found;
+            }
+        }
+        return first;
     }
 
+
+    /** True when this folder holds at least one save slot file of either engine. */
+    private static boolean hasSlotFile(ContentResolver store, Uri tree, String dir) throws IOException {
+        String[] columns = {DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};
+        try (Cursor cursor = store.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir), columns, null, null, null)) {
+            if (cursor == null) return false;
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(0);
+                if (name == null || DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(1))) continue;
+                String lower = name.toLowerCase(java.util.Locale.ROOT);
+                if (lower.endsWith(".rpgsave") || lower.endsWith(".rmmzsave")) return true;
+            }
+        }
+        return false;
+    }
     private static String child(ContentResolver store, Uri tree, String parent, String name) throws IOException {
         String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE};

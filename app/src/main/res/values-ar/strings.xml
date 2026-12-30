@@ -388,4 +388,5 @@
     <string name="save_manager_replaced">انستبدلت خانة الحفظ.</string>
     <string name="save_manager_hint">كل تغيير ياخد نسخة احتياطية أول، وما نلمس غير الخانة يلي تختارها. بعد الحذف أو الاستبدال، ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد، لأن اللعبة تحفظ فهرس الحفظات من ذاكرتها.</string>
     <string name="save_manager_restart_note">ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد.</string>
+    <string name="save_manager_details">تفاصيل</string>
 </resources>

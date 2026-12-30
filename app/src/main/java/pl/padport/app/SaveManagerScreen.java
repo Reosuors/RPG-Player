@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  */
 final class SaveManagerScreen {
     private static final Pattern MV_SLOT = Pattern.compile("file([1-9][0-9]?)\\.rpgsave", Pattern.CASE_INSENSITIVE);
-    private static final Pattern MZ_SLOT = Pattern.compile("file([1-9][0-9]?)\\.rmmzsave", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MZ_SLOT = Pattern.compile("file(0|[1-9][0-9]?)\\.rmmzsave", Pattern.CASE_INSENSITIVE);
 
     private final Activity activity;
     private final GameSource source;
@@ -46,9 +46,11 @@ final class SaveManagerScreen {
         new Thread(() -> {
             String message = null;
             LinearLayout body = null;
+            FolderSaveStore opened = null;
             try {
                 FolderSaveStore store = new FolderSaveStore(activity, source.tree,
                     FolderSaveStore.saveDir(activity, source.tree, source.rootDocumentId, source.prefix));
+                opened = store;
                 store.refresh();
                 Map<Integer, JSONObject> meta = new LinkedHashMap<>();
                 FolderSaves.Candidate batch = FolderSaves.scan(source);
@@ -74,6 +76,7 @@ final class SaveManagerScreen {
             }
             String text = message;
             LinearLayout content = body;
+            FolderSaveStore store = opened;
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 LinearLayout holder = Ui.column(activity);
@@ -86,11 +89,49 @@ final class SaveManagerScreen {
                     holder.addView(Ui.text(activity, text == null ? "" : text, 16, Ui.TEXT));
                 }
                 dialog = new AlertDialog.Builder(activity).setTitle(R.string.save_manager).setView(Ui.dialogContent(activity, holder))
+                    .setNeutralButton(R.string.save_manager_details, (d, w) -> details(store))
                     .setPositiveButton(R.string.close, null).show();
             });
         }, "save-manager-list").start();
     }
 
+
+    /** What is really in the game's save folder, and why the scan accepted or refused it. */
+    private void details(FolderSaveStore store) {
+        new Thread(() -> {
+            StringBuilder text = new StringBuilder();
+            try {
+                for (String name : store.list()) {
+                    String size = "?";
+                    try {
+                        byte[] bytes = store.read(name);
+                        size = bytes == null ? "-" : String.valueOf(bytes.length);
+                    } catch (Exception ignored) { }
+                    text.append(name).append("  ").append(size).append("\n");
+                }
+                if (text.length() == 0) text.append(activity.getString(R.string.save_manager_none)).append('\n');
+            } catch (Exception error) {
+                text.append(activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage())));
+            }
+            try {
+                text.append('\n').append(FolderSaves.scan(source).logLine());
+            } catch (Exception | StackOverflowError error) {
+                text.append('\n').append(String.valueOf(error.getMessage()));
+            }
+            String body = text.toString();
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                android.widget.TextView view = Ui.text(activity, body, 13, Ui.TEXT);
+                view.setTextIsSelectable(true);
+                ScrollView scroll = new ScrollView(activity);
+                scroll.addView(view);
+                LinearLayout holder = Ui.column(activity);
+                holder.addView(scroll);
+                new AlertDialog.Builder(activity).setTitle(R.string.save_manager_details).setView(Ui.dialogContent(activity, holder))
+                    .setPositiveButton(R.string.close, null).show();
+            });
+        }, "save-manager-details").start();
+    }
     private View row(FolderSaveStore store, int id, JSONObject meta, List<Integer> ids) {
         LinearLayout line = Ui.row(activity);
         String title = meta == null ? activity.getString(R.string.save_manager_unknown) : meta.optString("title", "");

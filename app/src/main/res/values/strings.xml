@@ -389,4 +389,5 @@
     <string name="save_manager_replaced">Save slot replaced.</string>
     <string name="save_manager_hint">Every change is backed up first and only the slot you choose is touched. After a delete or a replace, go back to the title screen or restart the game before saving again, because the game rewrites the save index from its own memory.</string>
     <string name="save_manager_restart_note">Go back to the title screen or restart the game before saving again.</string>
+    <string name="save_manager_details">Details</string>
 </resources>
