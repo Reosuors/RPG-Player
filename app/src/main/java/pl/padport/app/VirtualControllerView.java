@@ -134,7 +134,7 @@ final class VirtualControllerView extends View {
             float w=art.getWidth(),h=art.getHeight(),cx=button.centerX(),cy=button.centerY();
             float scale=Math.min((button.right()-button.left())*1.18f/w,(button.bottom()-button.top())*1.32f/h);
             float dw=w*scale,dh=h*scale;
-            paint.setAlpha(down?255:225);
+            paint.setAlpha(down?255:245);
             canvas.drawBitmap(art,null,new android.graphics.RectF(cx-dw/2,cy-dh/2,cx+dw/2,cy+dh/2),paint);
             paint.setAlpha(255);
             return;
