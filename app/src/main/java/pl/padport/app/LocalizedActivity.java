@@ -15,4 +15,9 @@ abstract class LocalizedActivity extends Activity {
         configuration.setLayoutDirection(arabic);
         super.attachBaseContext(base.createConfigurationContext(configuration));
     }
+    /** Every screen honours the display preferences from the settings tab. */
+    @Override protected void onCreate(android.os.Bundle state){
+        super.onCreate(state);
+        DisplayOptions.apply(this);
+    }
 }

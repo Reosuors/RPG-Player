@@ -371,4 +371,14 @@
     <string name="library_no_match">ما في لعبة بهذا الاسم.</string>
     <string name="about_version">الإصدار الحالي %1$s</string>
     <string name="about_current_version">الإصدار الحالي</string>
+    <string name="library_subtitle">مكتبتك الجاهزة للعب</string>
+    <string name="library_count">%1$d ألعاب</string>
+    <string name="library_sort_recent">الأحدث</string>
+    <string name="library_sort_name">أبجدي</string>
+    <string name="display_refresh">معدل التحديث</string>
+    <string name="display_refresh_auto">تلقائي</string>
+    <string name="display_brightness">سطوع الشاشة</string>
+    <string name="display_brightness_auto">تلقائي</string>
+    <string name="display_fullscreen">ملء الشاشة</string>
+    <string name="display_keep_awake">إبقاء الشاشة مضاءة أثناء اللعب</string>
 </resources>

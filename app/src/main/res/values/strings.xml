@@ -150,6 +150,10 @@
     <string name="add_game_short">Add game</string>
     <string name="continue_playing">Continue</string>
     <string name="library_heading">Library</string>
+    <string name="library_subtitle">Your shelf, ready to play</string>
+    <string name="library_count">%1$d games</string>
+    <string name="library_sort_recent">Recent</string>
+    <string name="library_sort_name">A to Z</string>
     <string name="tag_two_screens">2 screens</string>
     <string name="last_played">Played %1$s</string>
     <string name="play_game">Play %1$s</string>
@@ -372,4 +376,10 @@
     <string name="library_no_match">No game by that name.</string>
     <string name="about_version">Current version %1$s</string>
     <string name="about_current_version">Current version</string>
+    <string name="display_refresh">Refresh rate</string>
+    <string name="display_refresh_auto">Auto</string>
+    <string name="display_brightness">Screen brightness</string>
+    <string name="display_brightness_auto">Automatic</string>
+    <string name="display_fullscreen">Fullscreen</string>
+    <string name="display_keep_awake">Keep the screen awake while playing</string>
 </resources>

@@ -28,6 +28,7 @@ public class MainActivity extends LocalizedActivity {
     private String artworkGame;
     private int generation,tab,settingsTab;
     private String libraryQuery="";
+    private int librarySort;
     private LinearLayout libraryGrid;
     private List<JSONObject> libraryGames=List.of();
     private int libraryWidth=0;
@@ -63,7 +64,7 @@ public class MainActivity extends LocalizedActivity {
             showHome(games,shell.available-(sideSettings?259:0));
             if(sideSettings)shell.aside(settingsPanel());
         }else if(tab==LauncherShell.LIBRARY){
-            heading(R.string.launcher_games,false);
+            libraryHeader(games);
             if(!games.isEmpty())root.addView(searchField(libraryQuery,value->{libraryQuery=value;fillLibrary(games,shell.available);}));
             if(!games.isEmpty())root.addView(Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
             libraryGrid=Ui.column(this);root.addView(libraryGrid,new LinearLayout.LayoutParams(-1,-2));
@@ -81,8 +82,28 @@ public class MainActivity extends LocalizedActivity {
         if(tab!=LauncherShell.HOME)selectTab(LauncherShell.HOME);else super.onBackPressed();
     }
     private int dp(int value){return Ui.dp(this,value);}
+    /** The rounded crown banner at the top of Home, as he draws it. */
+    private LinearLayout crownPill(){
+        LinearLayout pill=Ui.row(this);pill.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        pill.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
+        pill.setPadding(dp(8),0,dp(14),0);
+        android.graphics.drawable.GradientDrawable bg=LauncherShell.gradient(this,0xE62A1B4E,0xE61B1230,32);
+        bg.setStroke(Math.max(1,dp(1)),0xFF9B6FE0);pill.setBackground(bg);pill.setClipToOutline(true);
+        TextView crown=LauncherShell.text(this,"\u265B",22,0xFFFFE6A8);crown.setGravity(android.view.Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable ring=LauncherShell.gradient(this,0xFF3A2A5E,0xFF231639,24);
+        ring.setStroke(Math.max(1,dp(2)),0xFFD8B45E);crown.setBackground(ring);
+        pill.addView(crown,new LinearLayout.LayoutParams(dp(46),dp(46)));
+        TextView name=LauncherShell.text(this,getString(R.string.app_name),19,Ui.TEXT);name.setTypeface(Ui.medium());
+        name.setGravity(android.view.Gravity.CENTER);
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.setMarginStart(dp(10));pill.addView(name,np);
+        pill.addView(LauncherShell.text(this,"\u2726",15,0xFFE9D6FF),new LinearLayout.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(64));lp.bottomMargin=dp(10);
+        pill.setLayoutParams(lp);
+        return pill;
+    }
     private void showHome(List<JSONObject> games,int width){
         JSONObject last=!games.isEmpty()&&games.get(0).optLong("lastPlayed",0)>0?games.get(0):null;
+        root.addView(crownPill(),new LinearLayout.LayoutParams(-1,dp(64)));
         // His banner, drawn exactly as he drew it, with the app title already in the art.
         LinearLayout bannerCard=Ui.column(this);bannerCard.setClipToOutline(true);
         bannerCard.setBackground(LauncherShell.panel(this,0xFF1B1030,12,0xFF8A5CD0));
@@ -99,7 +120,7 @@ public class MainActivity extends LocalizedActivity {
     }
     /** Continue playing: the last game's own artwork, its name, and one play control. */
     private LinearLayout continueCard(JSONObject last,int width){
-        LinearLayout card=Ui.row(this);card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout card=Ui.row(this);card.setGravity(android.view.Gravity.CENTER_VERTICAL);card.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
         card.setPadding(dp(8),dp(7),dp(8),dp(7));card.setBackground(LauncherShell.panel(this,0xFF221640,12,0xFF8A5CD0));
         card.setClipToOutline(true);
         android.view.View thumb=new android.view.View(this);thumb.setBackground(LauncherShell.gradient(this,0xFF4B2A85,0xFF2A1748,8));
@@ -148,11 +169,49 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);box.setLayoutParams(lp);
         return box;
     }
+    /** Library header: emblem, app name, his subtitle, the count pill and the sort chip. */
+    private void libraryHeader(List<JSONObject> games){
+        LinearLayout card=Ui.row(this);card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(10),dp(9),dp(10),dp(9));
+        card.setBackground(LauncherShell.panel(this,0xE61B1230,14,0xFF8A5CD0));card.setClipToOutline(true);
+        TextView emblem=LauncherShell.text(this,"\u25C8",20,0xFFF0DCFF);emblem.setGravity(android.view.Gravity.CENTER);
+        emblem.setBackground(LauncherShell.gradient(this,0xFF9A5CE0,0xFF4B2A85,24));
+        card.addView(emblem,new LinearLayout.LayoutParams(dp(38),dp(38)));
+        LinearLayout names=Ui.column(this);names.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);names.setPadding(dp(10),0,dp(10),0);
+        TextView name=LauncherShell.text(this,getString(R.string.app_name),18,Ui.TEXT);name.setTypeface(Ui.medium());name.setMaxLines(1);
+        TextView sub=LauncherShell.text(this,getString(R.string.library_subtitle),12,0xFFCDB6F5);sub.setMaxLines(1);
+        names.addView(name,new LinearLayout.LayoutParams(-1,-2));names.addView(sub,new LinearLayout.LayoutParams(-1,-2));
+        card.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        TextView spark=LauncherShell.text(this,"\u2726",16,0xFFE9D6FF);
+        card.addView(spark,new LinearLayout.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);root.addView(card,lp);
+
+        LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView title=LauncherShell.text(this,getString(R.string.launcher_games),17,Ui.TEXT);title.setTypeface(Ui.medium());
+        line.addView(title,new LinearLayout.LayoutParams(-2,-2));
+        if(!games.isEmpty()){
+            TextView count=LauncherShell.text(this,getString(R.string.library_count,games.size()),12,0xFFD9C6FF);
+            count.setBackground(Ui.surface(this,0xFF2A1D4C,dp(11),true));count.setPadding(dp(8),dp(2),dp(8),dp(2));
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-2,-2);cp.setMarginStart(dp(8));line.addView(count,cp);
+        }
+        line.addView(Ui.space(this),new LinearLayout.LayoutParams(0,-2,1));
+        Button sort=Ui.button(this,librarySort==0?getString(R.string.library_sort_recent):getString(R.string.library_sort_name),
+            ()->{librarySort=librarySort==0?1:0;show();});
+        sort.setTextSize(12);sort.setMinWidth(0);sort.setMinimumWidth(0);sort.setMinHeight(dp(36));sort.setMinimumHeight(dp(36));
+        sort.setPadding(dp(10),0,dp(10),0);sort.setBackground(Ui.surface(this,0xFF2A1D4C,dp(10),true));
+        line.addView(sort,new LinearLayout.LayoutParams(-2,dp(36)));
+        root.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        android.view.View rule=new android.view.View(this);rule.setBackgroundColor(Ui.LINE);
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(1));rp.bottomMargin=dp(9);root.addView(rule,rp);
+    }
+
     /** Rebuilds only the grid, so typing in the search field never loses focus. */
     private void fillLibrary(List<JSONObject> games,int width){
         if(libraryGrid==null)return;
         libraryGrid.removeAllViews();
         List<JSONObject> shown=filter(games,libraryQuery);
+        if(librarySort==1)shown=new ArrayList<>(shown);
+        if(librarySort==1)shown.sort((a,b)->a.optString("title").compareToIgnoreCase(b.optString("title")));
         if(shown.isEmpty()&&!games.isEmpty()){
             libraryGrid.addView(Ui.text(this,getString(R.string.library_no_match),14,Ui.MUTED));
             return;
@@ -175,7 +234,7 @@ public class MainActivity extends LocalizedActivity {
     }
     private void grid(List<JSONObject> games,int width,boolean home){grid(games,width,home,root);}
     private void grid(List<JSONObject> games,int width,boolean home,LinearLayout container){
-        int gap=dp(8),columns=Math.max(1,Math.min(4,(width+8)/126));
+        int gap=dp(8),columns=width>=600?3:2;
         int count=home?Math.min(games.size(),Math.max(1,columns-1)):games.size();
         int total=count+1;LinearLayout line=null;
         for(int i=0;i<total;i++){
@@ -196,6 +255,52 @@ public class MainActivity extends LocalizedActivity {
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,1,1);cp.setMarginStart(gap);line.addView(Ui.space(this),cp);
         }
     }
+    /** His display tab: the 60 Hz cap, a refresh-rate picker, brightness, fullscreen, keep awake. */
+    private void displayRows(LinearLayout body){
+        row(body,DisplayRate.checkbox(this));
+        LinearLayout picker=Ui.column(this);picker.setPadding(dp(6),dp(4),dp(6),dp(8));
+        picker.addView(LauncherShell.text(this,getString(R.string.display_refresh),13,Ui.MUTED),new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout options=Ui.row(this);int[] rates={0,60,90,120};
+        for(int i=0;i<rates.length;i++){
+            int hz=rates[i];boolean on=DisplayOptions.refresh(this)==hz;
+            Button b=Ui.button(this,hz==0?getString(R.string.display_refresh_auto):String.valueOf(hz),
+                ()->{DisplayOptions.setRefresh(this,hz);DisplayOptions.apply(this);show();});
+            b.setTextSize(13);b.setPadding(dp(2),0,dp(2),0);
+            b.setBackground(Ui.surface(this,on?0xFF7146B5:0xFF261D44,dp(6),true));b.setSelected(on);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);if(i>0)lp.setMarginStart(dp(5));options.addView(b,lp);
+        }
+        picker.addView(options,new LinearLayout.LayoutParams(-1,-2));
+        body.addView(picker,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout bright=Ui.column(this);bright.setPadding(dp(6),dp(2),dp(6),dp(8));
+        int current=DisplayOptions.brightness(this);
+        TextView label=LauncherShell.text(this,getString(R.string.display_brightness)+"  "
+            +(current==DisplayOptions.AUTO?getString(R.string.display_brightness_auto):Math.round(current*100f/255f)+"%"),13,Ui.MUTED);
+        bright.addView(label,new LinearLayout.LayoutParams(-1,-2));
+        android.widget.SeekBar bar=new android.widget.SeekBar(this);
+        bar.setMax(255);bar.setProgress(current==DisplayOptions.AUTO?128:current);
+        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(android.widget.SeekBar b,int value,boolean fromUser){
+                if(!fromUser)return;
+                DisplayOptions.setBrightness(MainActivity.this,Math.max(8,value));DisplayOptions.apply(MainActivity.this);
+                label.setText(getString(R.string.display_brightness)+"  "+Math.round(Math.max(8,value)*100f/255f)+"%");
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b){}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });
+        bright.addView(bar,new LinearLayout.LayoutParams(-1,dp(40)));
+        body.addView(bright,new LinearLayout.LayoutParams(-1,-2));
+
+        row(body,switchRow(R.string.display_fullscreen,DisplayOptions.fullscreen(this),
+            on->{DisplayOptions.setFullscreen(this,on);DisplayOptions.apply(this);}));
+        row(body,switchRow(R.string.display_keep_awake,DisplayOptions.keepAwake(this),
+            on->{DisplayOptions.setKeepAwake(this,on);DisplayOptions.apply(this);}));
+    }
+    private android.widget.CheckBox switchRow(int label,boolean checked,java.util.function.Consumer<Boolean> change){
+        android.widget.CheckBox box=new android.widget.CheckBox(this);box.setText(label);box.setChecked(checked);
+        box.setOnCheckedChangeListener((v,on)->change.accept(on));
+        return box;
+    }
     private LinearLayout settingsPanel(){
         LinearLayout panel=Ui.column(this);panel.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);panel.setPadding(dp(8),dp(7),dp(8),dp(12));
         LinearLayout title=Ui.row(this);TextView name=LauncherShell.text(this,"⚙  "+getString(R.string.app_settings_title),19,Ui.TEXT);name.setTypeface(Ui.medium());
@@ -210,7 +315,7 @@ public class MainActivity extends LocalizedActivity {
         }
         LinearLayout body=Ui.column(this);body.setPadding(0,0,0,0);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(8);panel.addView(body,bp);
-        if(settingsTab==0)row(body,DisplayRate.checkbox(this));
+        if(settingsTab==0)displayRows(body);
         else if(settingsTab==1){
             row(body,VirtualControllerSettings.checkbox(this,ignored->{}));
             row(body,VirtualControllerSettings.transparencyControl(this));
