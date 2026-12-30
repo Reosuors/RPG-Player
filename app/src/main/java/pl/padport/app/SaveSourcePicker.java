@@ -14,7 +14,7 @@ import java.util.*;
 /** Android picker for existing backups, selected stock slot files (and their index), or a save folder. */
 final class SaveSourcePicker {
     private SaveSourcePicker(){}
-    static final int FILES=243,FOLDER=244;
+    static final int FILES=243,FOLDER=244,SOURCE=245;
     record Entry(String name,Uri uri,long size){}
     static void show(Activity a,int backup,String extension){
         if(extension==null){open(a,backup,false,false);return;}
@@ -25,7 +25,7 @@ final class SaveSourcePicker {
             else open(a,backup,false,false);
         }).setNegativeButton(R.string.cancel,null).show();
     }
-    private static void open(Activity a,int code,boolean dir,boolean multi){
+    static void open(Activity a,int code,boolean dir,boolean multi){
         Intent i=new Intent(dir?Intent.ACTION_OPEN_DOCUMENT_TREE:Intent.ACTION_OPEN_DOCUMENT);
         if(!dir)i.setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multi);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);

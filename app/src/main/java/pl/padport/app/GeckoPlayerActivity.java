@@ -539,6 +539,10 @@ public class GeckoPlayerActivity extends LocalizedActivity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==SaveSourcePicker.SOURCE){
+            if(result==RESULT_OK&&data!=null&&source!=null)SaveManagerScreen.restoreFrom(this,source,data);
+            return;
+        }
         if(request==SaveSourcePicker.FILES||request==SaveSourcePicker.FOLDER){
             if(result==RESULT_OK&&data!=null&&source!=null)importSlots(data,request==SaveSourcePicker.FOLDER);
             return;

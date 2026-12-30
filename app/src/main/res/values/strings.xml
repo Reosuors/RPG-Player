@@ -400,4 +400,6 @@
     <string name="save_manager_no_backups">No backups for this game yet.</string>
     <string name="save_manager_reset_confirm2">This makes the save folder match the game\'s original saves exactly: any file that is not part of the original set is removed (the autosave and any imported save included), and the .saves files are copied in. A full backup is written first, and you can bring it back with \"Restore a backup\".</string>
     <string name="save_manager_no_originals">There is no other save folder to restore from (save, saves, .save or .saves). Nothing was changed.</string>
+    <string name="save_manager_pick_folder">Pick the save folder</string>
+    <string name="save_manager_pick_empty">The folder you picked has no save files (.rpgsave or .rmmzsave). Nothing was changed.</string>
 </resources>

@@ -2,6 +2,8 @@ package pl.padport.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -136,8 +138,16 @@ final class SaveManagerScreen {
                 }
             }
             if (originals.isEmpty()) {
-                // Nothing to restore from: never empty the folder that holds the only saves.
-                finishWith(activity.getString(R.string.save_manager_no_originals));
+                // Nothing to restore from beside the game: never empty the folder that holds the
+                // only saves. Ask him which folder holds the originals instead.
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    new AlertDialog.Builder(activity).setTitle(R.string.save_manager_reset)
+                        .setMessage(activity.getString(R.string.save_manager_no_originals))
+                        .setPositiveButton(R.string.save_manager_pick_folder,
+                            (d, w) -> SaveSourcePicker.open(activity, SaveSourcePicker.SOURCE, true, false))
+                        .setNegativeButton(R.string.cancel, null).show();
+                });
                 return;
             }
             for (String name : new ArrayList<>(store.list())) store.delete(name);
@@ -252,6 +262,50 @@ final class SaveManagerScreen {
             new AlertDialog.Builder(activity).setTitle(R.string.save_manager).setMessage(message)
                 .setPositiveButton(R.string.close, (d, w) -> open()).show();
         });
+    }
+
+    /** Restores from a folder he picked himself: same backup, wipe, copy, so the play folder matches it. */
+    static void restoreFrom(Activity activity, GameSource source, Intent data) {
+        if (activity == null || source == null || data == null || data.getData() == null) return;
+        Uri tree = data.getData();
+        new Thread(() -> {
+            String result;
+            try {
+                String root = android.provider.DocumentsContract.getTreeDocumentId(tree);
+                FolderSaveStore from = new FolderSaveStore(activity, tree, root);
+                from.refresh();
+                java.util.Map<String, byte[]> set = new LinkedHashMap<>();
+                for (String name : from.list()) {
+                    String lower = name.toLowerCase(java.util.Locale.ROOT);
+                    if (!lower.endsWith(".rpgsave") && !lower.endsWith(".rmmzsave")) continue;
+                    byte[] bytes = from.read(name);
+                    if (bytes != null) set.put(name, bytes);
+                }
+                if (set.isEmpty()) {
+                    result = activity.getString(R.string.save_manager_pick_empty);
+                } else {
+                    FolderSaveStore store = new FolderSaveStore(activity, source.tree,
+                        FolderSaveStore.saveDir(activity, source.tree, source.rootDocumentId, source.prefix));
+                    store.refresh();
+                    File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
+                    for (String name : new ArrayList<>(store.list())) store.delete(name);
+                    store.refresh();
+                    for (java.util.Map.Entry<String, byte[]> entry : set.entrySet()) store.write(entry.getKey(), entry.getValue());
+                    store.refresh();
+                    result = activity.getString(R.string.save_manager_reset_done) + " (" + set.size() + ")"
+                        + "\n" + activity.getString(R.string.save_manager_backup, backup.getAbsolutePath())
+                        + "\n\n" + activity.getString(R.string.save_manager_reset_restart);
+                }
+            } catch (Exception | StackOverflowError error) {
+                result = activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage()));
+            }
+            String message = result;
+            activity.runOnUiThread(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                new AlertDialog.Builder(activity).setTitle(R.string.save_manager).setMessage(message)
+                    .setPositiveButton(R.string.close, null).show();
+            });
+        }, "save-manager-restore-folder").start();
     }
     private void details(FolderSaveStore store) {
         new Thread(() -> {
