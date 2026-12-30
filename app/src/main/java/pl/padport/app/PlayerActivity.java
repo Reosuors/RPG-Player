@@ -340,10 +340,18 @@ public class PlayerActivity extends LocalizedActivity {
                 runOnUiThread(()->{
                     if(isDestroyed()||source!=game)return;
                     SaveSourcePicker.confirm(this,batch.slots().length(),batch.rejected(),()->{
-                        if(source==game&&web!=null&&!isDestroyed()){
-                            game.autoFolderSaves=batch;game.manualFolderSaves=true;
-                            webReady=false;web.reload();
-                        }
+                        if(source!=game||web==null||isDestroyed())return;
+                        worker.execute(()->{
+                            File safety;
+                            try{safety=SaveManagerScreen.backupBeforeImport(this,game);}
+                            catch(Exception backupFailed){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.save_manager_import_backup_failed,backupFailed.toString()));});return;}
+                            runOnUiThread(()->{
+                                if(source!=game||web==null||isDestroyed())return;
+                                game.autoFolderSaves=batch;game.manualFolderSaves=true;
+                                webReady=false;web.reload();
+                                if(safety!=null)Toast.makeText(this,getString(R.string.save_manager_import_backup,safety.getAbsolutePath()),Toast.LENGTH_LONG).show();
+                            });
+                        });
                     });
                 });
             }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.file_access_error));});}
@@ -376,7 +384,16 @@ public class PlayerActivity extends LocalizedActivity {
                     JSONObject backup=new JSONObject(new String(GameSource.readBounded(this,in,32*1024*1024),StandardCharsets.UTF_8));
                     runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this).setTitle(R.string.restore_question)
                         .setMessage(R.string.restore_details)
-                        .setPositiveButton(R.string.restore,(d,n)->js("PadPort.restore("+backup+")")).setNegativeButton(R.string.cancel,null).show();});
+                        .setPositiveButton(R.string.restore,(d,n)->worker.execute(()->{
+                            File safety;
+                            try{safety=SaveManagerScreen.backupBeforeImport(this,source);}
+                            catch(Exception backupFailed){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.save_manager_import_backup_failed,backupFailed.toString()));});return;}
+                            runOnUiThread(()->{
+                                if(isDestroyed())return;
+                                js("PadPort.restore("+backup+")");
+                                if(safety!=null)Toast.makeText(this,getString(R.string.save_manager_import_backup,safety.getAbsolutePath()),Toast.LENGTH_LONG).show();
+                            });
+                        })).setNegativeButton(R.string.cancel,null).show();});
                 }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())error(e.toString());});}
             });
         }

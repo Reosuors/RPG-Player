@@ -16,6 +16,7 @@ import android.widget.*;
 import org.json.JSONObject;
 import org.mozilla.geckoview.*;
 import java.io.IOException;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -528,10 +529,18 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                 runOnUiThread(()->{
                     if(isDestroyed()||source!=game)return;
                     SaveSourcePicker.confirm(this,batch.slots().length(),batch.rejected(),()->{
-                        if(source==game&&session!=null&&!isDestroyed()){
-                            game.autoFolderSaves=batch;game.manualFolderSaves=true;
-                            pageReady=false;session.reload();
-                        }
+                        if(source!=game||session==null||isDestroyed())return;
+                        worker.execute(()->{
+                            File safety;
+                            try{safety=SaveManagerScreen.backupBeforeImport(this,game);}
+                            catch(Exception backupFailed){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.save_manager_import_backup_failed,backupFailed.toString()));});return;}
+                            runOnUiThread(()->{
+                                if(source!=game||session==null||isDestroyed())return;
+                                game.autoFolderSaves=batch;game.manualFolderSaves=true;
+                                pageReady=false;session.reload();
+                                if(safety!=null)Toast.makeText(this,getString(R.string.save_manager_import_backup,safety.getAbsolutePath()),Toast.LENGTH_LONG).show();
+                            });
+                        });
                     });
                 });
             }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.file_access_error));});}
@@ -567,7 +576,16 @@ public class GeckoPlayerActivity extends LocalizedActivity {
                     runOnUiThread(() -> {
                         if (!isDestroyed()) new AlertDialog.Builder(this).setTitle(R.string.restore_question)
                             .setMessage(R.string.restore_details)
-                            .setPositiveButton(R.string.restore, (d, n) -> { if (server != null) server.command("restore:" + backup); })
+                            .setPositiveButton(R.string.restore, (d, n) -> worker.execute(() -> {
+                                File safety;
+                                try { safety = SaveManagerScreen.backupBeforeImport(this, source); }
+                                catch (Exception backupFailed) { runOnUiThread(() -> { if (!isDestroyed()) error(getString(R.string.save_manager_import_backup_failed, backupFailed.toString())); }); return; }
+                                runOnUiThread(() -> {
+                                    if (isDestroyed()) return;
+                                    if (server != null) server.command("restore:" + backup);
+                                    if (safety != null) Toast.makeText(this, getString(R.string.save_manager_import_backup, safety.getAbsolutePath()), Toast.LENGTH_LONG).show();
+                                });
+                            }))
                             .setNegativeButton(R.string.cancel, null).show();
                     });
                 } catch (Exception e) { runOnUiThread(() -> { if (!isDestroyed()) error(e.toString()); }); }

@@ -264,6 +264,16 @@ final class SaveManagerScreen {
         });
     }
 
+
+    /** Backs up the save folder the game plays from before an import touches it. Null when it holds no saves. */
+    static File backupBeforeImport(Activity activity, GameSource source) throws java.io.IOException {
+        if (activity == null || source == null) return null;
+        FolderSaveStore store = new FolderSaveStore(activity, source.tree,
+            FolderSaveStore.saveDir(activity, source.tree, source.rootDocumentId, source.prefix));
+        store.refresh();
+        if (store.list().isEmpty()) return null;
+        return FolderSaveStore.backup(activity, source.id, store.list(), store);
+    }
     /** Restores from a folder he picked himself: same backup, wipe, copy, so the play folder matches it. */
     static void restoreFrom(Activity activity, GameSource source, Intent data) {
         if (activity == null || source == null || data == null || data.getData() == null) return;

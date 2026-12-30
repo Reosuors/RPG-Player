@@ -401,4 +401,6 @@
     <string name="save_manager_no_originals">ما في مجلد حفظات تاني نرجع منه (save أو saves أو .save أو .saves). ما تغيّر شي.</string>
     <string name="save_manager_pick_folder">اختَر مجلد الحفظات</string>
     <string name="save_manager_pick_empty">المجلد يلي اخترته ما فيه ملفات حفظ (.rpgsave أو .rmmzsave). ما تغير شي.</string>
+    <string name="save_manager_import_backup">أخذت نسخة احتياطية قبل الاستيراد: %1$s</string>
+    <string name="save_manager_import_backup_failed">ما قدرت آخذ نسخة احتياطية، فتوقف الاستيراد. %1$s</string>
 </resources>
