@@ -357,6 +357,10 @@ public class PlayerActivity extends LocalizedActivity {
             }catch(Exception e){runOnUiThread(()->{if(!isDestroyed())error(getString(R.string.file_access_error));});}
         });
     }
+    /** Reloads the game so it picks up save files the save manager just put in its folder. */
+    void reloadForFolderSaves(){
+        runOnUiThread(()->{if(web!=null&&!isDestroyed()){webReady=false;web.reload();}});
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request==SaveSourcePicker.SOURCE){

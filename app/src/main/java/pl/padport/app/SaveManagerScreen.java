@@ -124,7 +124,9 @@ final class SaveManagerScreen {
         try {
             store.refresh();
             File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
-            java.util.List<String> sources = FolderSaveStore.originalDirs(activity, source.tree,
+            // Look through the whole game folder, not just the usual names, so a copy tucked in a
+            // subfolder is still found.
+            java.util.List<String> sources = FolderSaveStore.originalDirsDeep(activity, source.tree,
                 source.rootDocumentId, source.prefix, store.dirId());
             // Read the whole source set first, then empty the folder in use and copy it back in, so the
             // result matches that set exactly with nothing left over from an import or a restore.
@@ -158,6 +160,7 @@ final class SaveManagerScreen {
                 copied++;
             }
             store.refresh();
+            adopt(activity, source);
             result = activity.getString(R.string.save_manager_reset_done)
                 + (copied > 0 ? " (" + copied + ")" : "")
                 + "\n" + activity.getString(R.string.save_manager_backup, backup.getAbsolutePath())
@@ -221,6 +224,7 @@ final class SaveManagerScreen {
                 restored++;
             }
             store.refresh();
+            adopt(activity, source);
             result = activity.getString(R.string.save_manager_restored, restored)
                 + "\n" + activity.getString(R.string.save_manager_backup, safety.getAbsolutePath())
                 + "\n\n" + activity.getString(R.string.save_manager_reset_restart);
@@ -274,6 +278,64 @@ final class SaveManagerScreen {
         if (store.list().isEmpty()) return null;
         return FolderSaveStore.backup(activity, source.id, store.list(), store);
     }
+
+    /** The game keeps its own copy of the saves, so replacing the files alone changes nothing on
+     *  the load screen: hand the folder's set to the engine as a replacement and reload it. */
+    static void adopt(Activity activity, GameSource source) {
+        if (activity == null || source == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            try {
+                FolderSaves.Candidate batch = FolderSaves.scan(source);
+                if (batch.slots().length() == 0) return;
+                source.autoFolderSaves = batch;
+                source.replaceFolderSaves = true;
+                source.manualFolderSaves = true;
+                if (activity instanceof PlayerActivity player) player.reloadForFolderSaves();
+                else if (activity instanceof GeckoPlayerActivity gecko) gecko.reloadForFolderSaves();
+            } catch (Exception | StackOverflowError ignored) {
+            }
+        });
+    }
+
+    /** The folder under a picked tree that holds the most save files, a few levels down. */
+    private static String bestSaveDir(android.content.ContentResolver store, Uri tree, String dirId, int depth) {
+        int[] best = {-1};
+        return bestSaveDir(store, tree, dirId, depth, best);
+    }
+
+    private static String bestSaveDir(android.content.ContentResolver store, Uri tree, String dirId, int depth, int[] best) {
+        String[] columns = {android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE};
+        String chosen = null;
+        int here = 0;
+        java.util.List<String[]> dirs = new ArrayList<>();
+        try (android.database.Cursor cursor = store.query(
+                android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId), columns, null, null, null)) {
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0), name = cursor.getString(1), mime = cursor.getString(2);
+                if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    dirs.add(new String[]{id, name});
+                } else if (name != null) {
+                    String lower = name.toLowerCase(java.util.Locale.ROOT);
+                    if (lower.endsWith(".rpgsave") || lower.endsWith(".rmmzsave")) here++;
+                }
+            }
+        } catch (Exception unreadable) {
+            return null;
+        }
+        if (here > best[0]) {
+            best[0] = here;
+            chosen = dirId;
+        }
+        if (depth > 0) for (String[] dir : dirs) {
+            String deeper = bestSaveDir(store, tree, dir[0], depth - 1, best);
+            if (deeper != null) chosen = deeper;
+        }
+        return chosen;
+    }
     /** Restores from a folder he picked himself: same backup, wipe, copy, so the play folder matches it. */
     static void restoreFrom(Activity activity, GameSource source, Intent data) {
         if (activity == null || source == null || data == null || data.getData() == null) return;
@@ -282,7 +344,8 @@ final class SaveManagerScreen {
             String result;
             try {
                 String root = android.provider.DocumentsContract.getTreeDocumentId(tree);
-                FolderSaveStore from = new FolderSaveStore(activity, tree, root);
+                String best = bestSaveDir(activity.getContentResolver(), tree, root, 4);
+                FolderSaveStore from = new FolderSaveStore(activity, tree, best == null ? root : best);
                 from.refresh();
                 java.util.Map<String, byte[]> set = new LinkedHashMap<>();
                 for (String name : from.list()) {
@@ -302,6 +365,7 @@ final class SaveManagerScreen {
                     store.refresh();
                     for (java.util.Map.Entry<String, byte[]> entry : set.entrySet()) store.write(entry.getKey(), entry.getValue());
                     store.refresh();
+                    adopt(activity, source);
                     result = activity.getString(R.string.save_manager_reset_done) + " (" + set.size() + ")"
                         + "\n" + activity.getString(R.string.save_manager_backup, backup.getAbsolutePath())
                         + "\n\n" + activity.getString(R.string.save_manager_reset_restart);

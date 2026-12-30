@@ -86,7 +86,11 @@ final class GameCompat {
         String profile=source==null?"":profile(source.title,source.engine);
         config.put("compat",profile);
         FolderSaves.Candidate batch=source==null?null:source.autoFolderSaves;
-        if (batch != null && batch.slots().length() > 0)config.put("folderSaves", batch.toJson());
+        if (batch != null && batch.slots().length() > 0) {
+            JSONObject saves = batch.toJson();
+            if (source != null && source.replaceFolderSaves) saves.put("replace", true);
+            config.put("folderSaves", saves);
+        }
         if(ELDERFIELD.equals(profile)){
             // Cyclone-Steam and WTE_PluginToggleManager read process.* as soon as require exists.
             config.put("nodeShim",false);

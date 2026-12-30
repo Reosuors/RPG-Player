@@ -111,6 +111,69 @@ final class FolderSaveStore implements SaveManager.Store {
         }
         return found;
     }
+
+    /**
+     * Every folder in the game's own tree that holds a set of saves, best first: the usual save
+     * folder names first, then the folder with the most files. The folder in use is never included.
+     */
+    static java.util.List<String> originalDirsDeep(Context context, Uri tree, String rootDocumentId, String prefix, String inUse) throws IOException {
+        ContentResolver store = context.getContentResolver();
+        String root = rootDocumentId;
+        if (!prefix.isEmpty()) {
+            String name = prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
+            for (String part : name.split("/")) {
+                if (part.isEmpty()) continue;
+                root = child(store, tree, root, part);
+                if (root == null) return new ArrayList<>();
+            }
+        }
+        java.util.List<String> found = new ArrayList<>();
+        java.util.List<int[]> counts = new ArrayList<>();
+        walk(store, tree, root, 0, inUse, found, counts, new int[]{0});
+        java.util.List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < found.size(); i++) order.add(i);
+        order.sort((a, b) -> {
+            boolean na = isSaveName(found.get(a)), nb = isSaveName(found.get(b));
+            if (na != nb) return na ? -1 : 1;
+            return Integer.compare(counts.get(b)[0], counts.get(a)[0]);
+        });
+        java.util.List<String> sorted = new ArrayList<>();
+        for (int i : order) sorted.add(found.get(i));
+        return sorted;
+    }
+
+    private static boolean isSaveName(String dirId) {
+        if (dirId == null) return false;
+        String name = dirId.substring(dirId.lastIndexOf('/') + 1).toLowerCase(java.util.Locale.ROOT);
+        return name.equals("save") || name.equals("saves") || name.equals(".save") || name.equals(".saves");
+    }
+
+    private static void walk(ContentResolver store, Uri tree, String dir, int depth, String inUse,
+                             java.util.List<String> found, java.util.List<int[]> counts, int[] visited) throws IOException {
+        if (dir == null || depth > 4 || visited[0] > 300) return;
+        visited[0]++;
+        String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE};
+        java.util.List<String> dirs = new ArrayList<>();
+        int slots = 0;
+        try (Cursor cursor = store.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dir), columns, null, null, null)) {
+            if (cursor == null) return;
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0), name = cursor.getString(1), mime = cursor.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    dirs.add(id);
+                } else if (name != null) {
+                    String lower = name.toLowerCase(java.util.Locale.ROOT);
+                    if (lower.endsWith(".rpgsave") || lower.endsWith(".rmmzsave")) slots++;
+                }
+            }
+        }
+        if (slots > 0 && !dir.equals(inUse)) {
+            found.add(dir);
+            counts.add(new int[]{slots});
+        }
+        for (String child : dirs) walk(store, tree, child, depth + 1, inUse, found, counts, visited);
+    }
     /** True when this folder holds at least one save slot file of either engine. */
     private static boolean hasSlotFile(ContentResolver store, Uri tree, String dir) throws IOException {
         String[] columns = {DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};

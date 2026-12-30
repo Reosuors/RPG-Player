@@ -27,6 +27,8 @@ final class GameSource {
     String exec;
     int rgss;
     volatile FolderSaves.Candidate autoFolderSaves;
+    /** True when the batch must replace the engine's saves instead of filling empty slots. */
+    volatile boolean replaceFolderSaves;
     boolean manualFolderSaves; // activity thread only
     static final String RENPY_APK="Ren'Py APK";
     final String apkFingerprint;

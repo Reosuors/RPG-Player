@@ -4,12 +4,18 @@
     const engine=window.__PADPORT_CONFIG__?.engine;
     if(engine!=='MZ'&&engine!=='MV')return;
     let importing = false;
-    function mergeMv(batch) {
+    function mergeMv(batch, replacing) {
         if(DataManager._globalId!=='RPGMV'||!window.LZString||typeof StorageManager.webStorageKey!=='function'){
             throw new Error('The MV storage format is not supported.');
         }
         const indexKey=StorageManager.webStorageKey(0);
         if(typeof indexKey!=='string'||!indexKey.length)throw new Error('The MV save index has no storage key.');
+        if(replacing){
+            for(let id=1;id<=DataManager.maxSavefiles();id++){
+                try{localStorage.removeItem(StorageManager.webStorageKey(id));}catch(_){}
+            }
+            try{localStorage.removeItem(indexKey);localStorage.removeItem(indexKey+'bak');}catch(_){}
+        }
         const before=localStorage.getItem(indexKey);
         if(before===null&&localStorage.getItem(indexKey+'bak')!==null)throw new Error('An MV backup index is present.');
         const data=StorageManager.load(0);
@@ -57,9 +63,27 @@
         importing = true;
         const added = [];
         try {
-            if(engine==='MV')return mergeMv(batch);
+            const replacing=batch.replace===true;
+            if(engine==='MV')return mergeMv(batch, replacing);
+            if(replacing){
+                // Every slot the batch brings must be usable before anything is deleted.
+                for(const slot of batch.slots){
+                    if(!Number.isInteger(slot?.id)||!slot.metadata||typeof slot.zip!=='string'||
+                        slot.metadata.title!==batch.title||slot.metadata.globalId!==DataManager._globalId)
+                        throw new Error('The replacement saves do not belong to this game.');
+                }
+                for(let id=0;id<=DataManager.maxSavefiles();id++){
+                    const key=DataManager.makeSavename(id);
+                    try{
+                        if(typeof StorageManager.removeZip==='function')await StorageManager.removeZip(key);
+                        else if(typeof StorageManager.remove==='function')await StorageManager.remove(key);
+                    }catch(_){}
+                }
+                try{await StorageManager.removeZip?.('global');}catch(_){}
+                DataManager._globalInfo=null;
+            }
             // Read live persisted metadata so a newer in-game save cannot be lost to a stale list.
-            const prior = await StorageManager.loadZip('global');
+            const prior = replacing ? null : await StorageManager.loadZip('global');
             const current = prior ? JSON.parse(await StorageManager.zipToJson(prior)) : [];
             if (!Array.isArray(current)) throw new Error('The current save index could not be read safely.');
             const next = current.slice();
