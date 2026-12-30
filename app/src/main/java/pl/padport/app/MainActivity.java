@@ -257,7 +257,7 @@ public class MainActivity extends LocalizedActivity {
     }
     /** His display tab: the 60 Hz cap, a refresh-rate picker, brightness, fullscreen, keep awake. */
     private void displayRows(LinearLayout body){
-        row(body,DisplayRate.checkbox(this));
+        rowIcon(body,"\u23F1",DisplayRate.checkbox(this));
         LinearLayout picker=Ui.column(this);picker.setPadding(dp(6),dp(4),dp(6),dp(8));
         picker.addView(LauncherShell.text(this,getString(R.string.display_refresh),13,Ui.MUTED),new LinearLayout.LayoutParams(-1,-2));
         LinearLayout options=Ui.row(this);int[] rates={0,60,90,120};
@@ -270,7 +270,7 @@ public class MainActivity extends LocalizedActivity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(40),1);if(i>0)lp.setMarginStart(dp(5));options.addView(b,lp);
         }
         picker.addView(options,new LinearLayout.LayoutParams(-1,-2));
-        body.addView(picker,new LinearLayout.LayoutParams(-1,-2));
+        rowIcon(body,"\u27F3",picker);
 
         LinearLayout bright=Ui.column(this);bright.setPadding(dp(6),dp(2),dp(6),dp(8));
         int current=DisplayOptions.brightness(this);
@@ -289,11 +289,11 @@ public class MainActivity extends LocalizedActivity {
             @Override public void onStopTrackingTouch(android.widget.SeekBar b){}
         });
         bright.addView(bar,new LinearLayout.LayoutParams(-1,dp(40)));
-        body.addView(bright,new LinearLayout.LayoutParams(-1,-2));
+        rowIcon(body,"\u2600",bright);
 
-        row(body,switchRow(R.string.display_fullscreen,DisplayOptions.fullscreen(this),
+        rowIcon(body,"\u26F6",switchRow(R.string.display_fullscreen,DisplayOptions.fullscreen(this),
             on->{DisplayOptions.setFullscreen(this,on);DisplayOptions.apply(this);}));
-        row(body,switchRow(R.string.display_keep_awake,DisplayOptions.keepAwake(this),
+        rowIcon(body,"\u26A1",switchRow(R.string.display_keep_awake,DisplayOptions.keepAwake(this),
             on->{DisplayOptions.setKeepAwake(this,on);DisplayOptions.apply(this);}));
     }
     private android.widget.CheckBox switchRow(int label,boolean checked,java.util.function.Consumer<Boolean> change){
@@ -327,6 +327,20 @@ public class MainActivity extends LocalizedActivity {
         }
         return panel;
     }
+    /** A settings card with the icon tile his picture shows at the start of each row. */
+    private void rowIcon(LinearLayout body,String icon,android.view.View control){
+        LinearLayout plate=Ui.row(this);plate.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        plate.setGravity(android.view.Gravity.CENTER_VERTICAL);plate.setPadding(dp(10),dp(8),dp(10),dp(8));
+        plate.setBackground(LauncherShell.panel(this,0xFF241A42,14,0xFF6E4BB0));
+        TextView tile=LauncherShell.text(this,icon,17,0xFFE3D2FF);tile.setGravity(android.view.Gravity.CENTER);
+        tile.setBackground(Ui.surface(this,0xFF3A2A5E,dp(11),true));
+        plate.addView(tile,new LinearLayout.LayoutParams(dp(40),dp(40)));
+        if(control.getParent()!=null)((android.view.ViewGroup)control.getParent()).removeView(control);
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);cp.setMarginStart(dp(10));
+        plate.addView(control,cp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
+        body.addView(plate,lp);
+    }
     /** One settings card, in the shape of the reference: rounded plate, one control inside. */
     private void row(LinearLayout body,android.view.View control){
         LinearLayout plate=Ui.column(this);plate.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
@@ -352,9 +366,11 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout plate=aboutPlate();
         LinearLayout line=Ui.row(this);line.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout left=Ui.column(this);left.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
-        TextView big=LauncherShell.text(this,getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,24,Ui.TEXT);big.setTypeface(Ui.medium());
+        TextView big=LauncherShell.text(this,getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,28,Ui.TEXT);big.setTypeface(Ui.medium());
         left.addView(big);
-        left.addView(LauncherShell.text(this,getString(R.string.about_current_version),13,0xFFCDB6F5));
+        TextView badge=LauncherShell.text(this,getString(R.string.about_current_version),12,0xFFEAD9FF);
+        badge.setBackground(Ui.surface(this,0xFF3A2A5E,dp(10),true));badge.setPadding(dp(8),dp(2),dp(8),dp(2));
+        LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-2,-2);blp.topMargin=dp(4);left.addView(badge,blp);
         line.addView(left,new LinearLayout.LayoutParams(0,-2,1));
         TextView chip=LauncherShell.text(this,"R2",20,0xFFE9D9FF);chip.setGravity(android.view.Gravity.CENTER);chip.setTypeface(Ui.medium());
         chip.setBackground(LauncherShell.gradient(this,0xFF9A5CE0,0xFF5A2FA8,18));line.addView(chip,new LinearLayout.LayoutParams(dp(64),dp(64)));
@@ -387,8 +403,10 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout row=Ui.row(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         row.setPadding(dp(10),dp(9),dp(10),dp(9));row.setBackground(LauncherShell.panel(this,0xFF2A1D4E,12,0xFF5B3F9B));
         TextView tick=LauncherShell.text(this,"\u2713",15,0xFF9BE6A8);row.addView(tick,new LinearLayout.LayoutParams(dp(24),-2));
-        TextView name=LauncherShell.text(this,engine,14,Ui.TEXT);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
-        TextView rtl=LauncherShell.text(this,"RTL",12,0xFFC9A6FF);row.addView(rtl);
+        TextView name=LauncherShell.text(this,engine,14,Ui.TEXT);
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,-2,1);np.setMarginStart(dp(6));np.setMarginEnd(dp(10));row.addView(name,np);
+        TextView rtl=LauncherShell.text(this,"RTL",12,0xFFC9A6FF);rtl.setBackground(Ui.surface(this,0xFF3A2A5E,dp(8),true));
+        rtl.setPadding(dp(7),dp(1),dp(7),dp(1));row.addView(rtl);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);row.setLayoutParams(lp);
         return row;
     }

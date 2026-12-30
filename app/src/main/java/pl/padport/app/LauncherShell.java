@@ -69,13 +69,28 @@ final class LauncherShell {
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();if(w<1||h<1)return;
             paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff150C36,0xff31205E,0xff5E3C96},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
-            paint.setShader(new RadialGradient(w*.58f,h*.49f,Math.max(w,h)*.53f,new int[]{0xA8B679E1,0x00B679E1},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);paint.setShader(null);
+            paint.setShader(new RadialGradient(w*.58f,h*.49f,Math.max(w,h)*.53f,
+                ambient?new int[]{0x2E8F63D8,0x008F63D8}:new int[]{0xA8B679E1,0x00B679E1},null,Shader.TileMode.CLAMP));
+            c.drawRect(0,0,w,h,paint);paint.setShader(null);
             paint.setColor(0xB4EFD8FF);for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h*.72f;c.drawCircle(x,y,(i%10==0?1.9f:.85f)*getResources().getDisplayMetrics().density,paint);}
             if(ambient){
-                // Deep violet sky with a soft glow and stars behind the launcher.
-                paint.setColor(0x66E4D2FF);
-                for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h;c.drawCircle(x,y,(i%8==0?2.1f:1f)*getResources().getDisplayMetrics().density,paint);}
-                paint.setColor(0xFF000000);
+                // Deep purple night with flowing light, as in his pictures: dark at the top and bottom,
+                // soft violet ribbons drifting across the middle.
+                paint.setShader(new LinearGradient(0,0,0,h,new int[]{0xff0E0819,0xff1A0F33,0xff241046,0xff120A22},new float[]{0f,.35f,.68f,1f},Shader.TileMode.CLAMP));
+                c.drawRect(0,0,w,h,paint);paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);
+                for(int i=0;i<4;i++){
+                    float base=h*(.26f+.19f*i),amp=h*(.07f+.025f*i);
+                    shape.reset();shape.moveTo(-w*.12f,base);
+                    shape.cubicTo(w*.18f,base-amp,w*.34f,base+amp,w*.56f,base-amp*.4f);
+                    shape.cubicTo(w*.74f,base-amp*.9f,w*.9f,base+amp*.5f,w*1.12f,base-amp*.2f);
+                    paint.setStrokeWidth(Math.max(3f,h*(.016f+.008f*i)));
+                    paint.setShader(new LinearGradient(0,0,w,0,new int[]{0x00000000,i==1?0x66764BC0:0x4A8F63D8,0x00000000},new float[]{0f,.45f,1f},Shader.TileMode.CLAMP));
+                    paint.setAlpha(i==1?130:95);c.drawPath(shape,paint);
+                }
+                paint.setShader(null);paint.setStyle(Paint.Style.FILL);paint.setAlpha(255);
+                paint.setColor(0x9AE4D2FF);
+                for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h;c.drawCircle(x,y,(i%8==0?1.9f:.8f)*getResources().getDisplayMetrics().density,paint);}
                 return;
             }
             int[] colors={0xFF6950A1,0xFF504080,0xFF30254F,0xFF231935};
