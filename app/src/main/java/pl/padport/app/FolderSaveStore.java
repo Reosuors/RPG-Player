@@ -65,7 +65,17 @@ final class FolderSaveStore implements SaveManager.Store {
                 if (first == null) first = found;
             }
         }
-        return first;
+        if (first != null) return first;
+        // A game that has never been saved has no save folder yet; make one so the manager can
+        // put the shipped saves back in it.
+        try {
+            Uri created = DocumentsContract.createDocument(store,
+                DocumentsContract.buildDocumentUriUsingTree(tree, parent),
+                DocumentsContract.Document.MIME_TYPE_DIR, "save");
+            return created == null ? null : DocumentsContract.getDocumentId(created);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
 
