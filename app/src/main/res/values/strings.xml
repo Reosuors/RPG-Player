@@ -368,4 +368,6 @@
     <string name="save_manager_none">No save files for this game.</string>
     <string name="save_manager_failed">Failed: %1$s</string>
     <string name="save_manager_unknown">No details</string>
+    <string name="library_search">Search games…</string>
+    <string name="library_no_match">No game by that name.</string>
 </resources>

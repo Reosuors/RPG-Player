@@ -27,6 +27,10 @@ public class MainActivity extends LocalizedActivity {
     private boolean recentOrderChanged, preparing;
     private String artworkGame;
     private int generation,tab,settingsTab;
+    private String libraryQuery="";
+    private LinearLayout libraryGrid;
+    private List<JSONObject> libraryGames=List.of();
+    private int libraryWidth=0;
     private final List<GameCard> cards=new ArrayList<>();
     private ViewTreeObserver artworkObserver;
     private final ViewTreeObserver.OnScrollChangedListener artworkScroll=this::loadVisibleArtwork;
@@ -60,8 +64,11 @@ public class MainActivity extends LocalizedActivity {
             if(sideSettings)shell.aside(settingsPanel());
         }else if(tab==LauncherShell.LIBRARY){
             heading(R.string.launcher_games,false);
+            if(!games.isEmpty())root.addView(searchField(libraryQuery,value->{libraryQuery=value;fillLibrary(games,shell.available);}));
             if(!games.isEmpty())root.addView(Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
-            grid(games,shell.available,false);
+            libraryGrid=Ui.column(this);root.addView(libraryGrid,new LinearLayout.LayoutParams(-1,-2));
+            libraryGames=games;libraryWidth=shell.available;
+            fillLibrary(games,shell.available);
             if(games.isEmpty())root.addView(emptyLibrary());
         }else if(tab==LauncherShell.SETTINGS)root.addView(settingsPanel(),new LinearLayout.LayoutParams(-1,-2));
         else about();
@@ -125,6 +132,45 @@ public class MainActivity extends LocalizedActivity {
         box.addView(line,new FrameLayout.LayoutParams(-1,-1));
         return box;
     }
+    /** Library search: matches the game title the way the library shows it. */
+    private static List<JSONObject> filter(List<JSONObject> games,String query){
+        String needle=query==null?"":query.trim().toLowerCase(java.util.Locale.ROOT);
+        if(needle.isEmpty())return games;
+        List<JSONObject> out=new ArrayList<>();
+        for(JSONObject game:games){
+            if(game.optString("title").toLowerCase(java.util.Locale.ROOT).contains(needle))out.add(game);
+        }
+        return out;
+    }
+    private LinearLayout searchField(String value,java.util.function.Consumer<String> change){
+        LinearLayout box=Ui.row(this);box.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        box.setPadding(dp(12),0,dp(10),0);box.setMinimumHeight(dp(46));
+        box.setBackground(LauncherShell.panel(this,0xFF241A42,14,0xFF7B57C4));
+        TextView icon=LauncherShell.text(this,"\u2315",18,0xFFB9A6DE);box.addView(icon,new LinearLayout.LayoutParams(-2,-2));
+        EditText field=new EditText(this);field.setText(value);field.setHint(R.string.library_search);
+        field.setTextSize(15);field.setTextColor(Ui.TEXT);field.setHintTextColor(Ui.MUTED);
+        field.setBackground(null);field.setSingleLine(true);field.setPadding(dp(8),0,dp(4),0);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        field.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            @Override public void onTextChanged(CharSequence s,int a,int b,int c){}
+            @Override public void afterTextChanged(android.text.Editable s){change.accept(s.toString());}
+        });
+        box.addView(field,new LinearLayout.LayoutParams(0,dp(46),1f));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);box.setLayoutParams(lp);
+        return box;
+    }
+    /** Rebuilds only the grid, so typing in the search field never loses focus. */
+    private void fillLibrary(List<JSONObject> games,int width){
+        if(libraryGrid==null)return;
+        libraryGrid.removeAllViews();
+        List<JSONObject> shown=filter(games,libraryQuery);
+        if(shown.isEmpty()&&!games.isEmpty()){
+            libraryGrid.addView(Ui.text(this,getString(R.string.library_no_match),14,Ui.MUTED));
+            return;
+        }
+        grid(shown,width,false,libraryGrid);
+    }
     private void heading(int label,boolean seeAll){
         LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));
         TextView title=LauncherShell.text(this,getString(label),17,Ui.TEXT);title.setTypeface(Ui.medium());
@@ -139,14 +185,15 @@ public class MainActivity extends LocalizedActivity {
         android.view.View rule=new android.view.View(this);rule.setBackgroundColor(Ui.LINE);
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(1));rp.bottomMargin=dp(9);root.addView(rule,rp);
     }
-    private void grid(List<JSONObject> games,int width,boolean home){
+    private void grid(List<JSONObject> games,int width,boolean home){grid(games,width,home,root);}
+    private void grid(List<JSONObject> games,int width,boolean home,LinearLayout container){
         int gap=dp(8),columns=Math.max(1,Math.min(4,(width+8)/126));
         int count=home?Math.min(games.size(),Math.max(1,columns-1)):games.size();
         int total=count+1;LinearLayout line=null;
         for(int i=0;i<total;i++){
             int slot=i%columns;
             if(slot==0){line=Ui.row(this);line.setGravity(android.view.Gravity.TOP);line.setBaselineAligned(false);
-                LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=gap;root.addView(line,rp);}
+                LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.bottomMargin=gap;container.addView(line,rp);}
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(slot>0)cp.setMarginStart(gap);
             if(i<count)line.addView(card(games.get(i),GameCard.Style.TILE,width>=540),cp);else{
                 int tileWidth=Math.max(70,(width-8*(columns-1))/columns);
