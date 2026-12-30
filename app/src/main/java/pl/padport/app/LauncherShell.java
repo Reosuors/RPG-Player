@@ -21,7 +21,7 @@ final class LauncherShell {
         available=width-37;
         FrameLayout background=new FrameLayout(a);background.addView(new Night(a,true),new FrameLayout.LayoutParams(-1,-1));
         LinearLayout outer=Ui.column(a);outer.setPadding(dp(7),dp(7),dp(7),dp(7));background.addView(outer,new FrameLayout.LayoutParams(-1,-1));
-        LinearLayout window=Ui.column(a);window.setBackground(panel(a,0xF5161331,12,0xFF6945AC));window.setClipToOutline(true);outer.addView(window,new LinearLayout.LayoutParams(-1,-1));
+        LinearLayout window=Ui.column(a);window.setBackground(panel(a,0x59140E2B,16,0x88A87BE8));window.setClipToOutline(true);outer.addView(window,new LinearLayout.LayoutParams(-1,-1));
         outer.setOnApplyWindowInsetsListener((v,in)->{v.setPadding(dp(7)+in.getSystemWindowInsetLeft(),dp(7)+in.getSystemWindowInsetTop(),dp(7)+in.getSystemWindowInsetRight(),dp(7)+in.getSystemWindowInsetBottom());return in;});
         LinearLayout bar=Ui.row(a);bar.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);bar.setPadding(dp(11),0,dp(11),0);bar.setBackgroundColor(0xFF100E26);
         TextView brand=text(a,"\u2726  "+a.getString(R.string.app_name),16,Ui.TEXT);brand.setTypeface(Ui.medium());bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
@@ -30,7 +30,9 @@ final class LauncherShell {
         horizon=Ui.row(a);horizon.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);horizon.setGravity(Gravity.TOP);horizon.setBaselineAligned(false);window.addView(horizon,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView scroll=new ScrollView(a);scroll.setFillViewport(true);content=Ui.column(a);content.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);content.setPadding(dp(11),dp(10),dp(11),dp(15));scroll.addView(content,new ScrollView.LayoutParams(-1,-2));horizon.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
         View footRule=new View(a);footRule.setBackgroundColor(Ui.LINE);window.addView(footRule,new LinearLayout.LayoutParams(-1,dp(1)));
-        LinearLayout nav=Ui.row(a);nav.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(8),dp(6),dp(8),dp(6));nav.setBackgroundColor(0xFF171130);
+        LinearLayout nav=Ui.row(a);nav.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(8),dp(6),dp(8),dp(6));
+        nav.setBackground(gradient(a,0xE6241746,0xE6160F2E,22));
+        nav.setClipToOutline(true);
         for(int i=0;i<LABELS.length;i++){
             int index=i;boolean current=tab==i;
             LinearLayout item=Ui.column(a);item.setGravity(Gravity.CENTER);item.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
@@ -45,7 +47,8 @@ final class LauncherShell {
             item.setOnClickListener(v->select.accept(index));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1f);if(i>0)lp.setMarginStart(dp(6));nav.addView(item,lp);
         }
-        window.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams navLp=new LinearLayout.LayoutParams(-1,-2);
+        navLp.setMargins(dp(7),dp(6),dp(7),dp(7));window.addView(nav,navLp);
         a.setContentView(background);background.requestApplyInsets();
     }
     void aside(View side){
@@ -68,6 +71,13 @@ final class LauncherShell {
             paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff18103D,0xff3A246A,0xff7851BA},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
             paint.setShader(new RadialGradient(w*.58f,h*.49f,Math.max(w,h)*.53f,new int[]{0xA8B679E1,0x00B679E1},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);paint.setShader(null);
             paint.setColor(0xB4EFD8FF);for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h*.72f;c.drawCircle(x,y,(i%10==0?1.9f:.85f)*getResources().getDisplayMetrics().density,paint);}
+            if(ambient){
+                // Deep violet sky with a soft glow and stars behind the launcher.
+                paint.setColor(0x66E4D2FF);
+                for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h;c.drawCircle(x,y,(i%8==0?2.1f:1f)*getResources().getDisplayMetrics().density,paint);}
+                paint.setColor(0xFF000000);
+                return;
+            }
             int[] colors={0xFF6950A1,0xFF504080,0xFF30254F,0xFF231935};
             for(int layer=0;layer<colors.length;layer++){
                 paint.setColor(colors[layer]);shape.reset();shape.moveTo(0,h);
