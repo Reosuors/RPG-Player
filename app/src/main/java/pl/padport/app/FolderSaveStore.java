@@ -80,30 +80,36 @@ final class FolderSaveStore implements SaveManager.Store {
 
 
 
-    /** The folder that shipped with the game and holds its original saves, or null. */
-    static String originalDir(Context context, Uri tree, String rootDocumentId, String prefix) throws IOException {
+    /**
+     * Folders that hold a set of saves this game can be restored from, best first: the copies that
+     * shipped with the game (.saves, .save), then a played folder other than the one in use.
+     * The folder in use is never a candidate: restoring from it would wipe the saves it holds.
+     */
+    static java.util.List<String> originalDirs(Context context, Uri tree, String rootDocumentId, String prefix, String inUse) throws IOException {
         ContentResolver store = context.getContentResolver();
+        java.util.List<String> found = new ArrayList<>();
         String parent = rootDocumentId;
         if (!prefix.isEmpty()) {
             String name = prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
             for (String part : name.split("/")) {
                 if (part.isEmpty()) continue;
                 parent = child(store, tree, parent, part);
-                if (parent == null) return null;
+                if (parent == null) return found;
             }
         }
-        for (String name : new String[]{".saves", ".save"}) {
-            String found = child(store, tree, parent, name);
-            if (found != null && hasSlotFile(store, tree, found)) return found;
+        String[] names = {".saves", ".save", "save", "saves"};
+        for (String name : names) {
+            String dir = child(store, tree, parent, name);
+            if (dir != null && !dir.equals(inUse) && hasSlotFile(store, tree, dir)) found.add(dir);
         }
         if (prefix.isEmpty()) {
             String www = child(store, tree, parent, "www");
-            if (www != null) for (String name : new String[]{".saves", ".save"}) {
-                String found = child(store, tree, www, name);
-                if (found != null && hasSlotFile(store, tree, found)) return found;
+            if (www != null) for (String name : names) {
+                String dir = child(store, tree, www, name);
+                if (dir != null && !dir.equals(inUse) && hasSlotFile(store, tree, dir)) found.add(dir);
             }
         }
-        return null;
+        return found;
     }
     /** True when this folder holds at least one save slot file of either engine. */
     private static boolean hasSlotFile(ContentResolver store, Uri tree, String dir) throws IOException {
@@ -149,6 +155,9 @@ final class FolderSaveStore implements SaveManager.Store {
             }
         }
     }
+
+    /** The folder this store manages. */
+    String dirId() { return dirId; }
 
     @Override public Collection<String> list() { return new ArrayList<>(documents.keySet()); }
 

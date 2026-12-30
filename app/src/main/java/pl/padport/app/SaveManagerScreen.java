@@ -122,17 +122,23 @@ final class SaveManagerScreen {
         try {
             store.refresh();
             File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
-            String originalsId = FolderSaveStore.originalDir(activity, source.tree, source.rootDocumentId, source.prefix);
-            // Read the original set first, then empty the folder and copy it back in, so the result
-            // matches the original set exactly: nothing left over from an import or a restore.
+            java.util.List<String> sources = FolderSaveStore.originalDirs(activity, source.tree,
+                source.rootDocumentId, source.prefix, store.dirId());
+            // Read the whole source set first, then empty the folder in use and copy it back in, so the
+            // result matches that set exactly with nothing left over from an import or a restore.
             java.util.Map<String, byte[]> originals = new LinkedHashMap<>();
-            if (originalsId != null) {
-                FolderSaveStore from = new FolderSaveStore(activity, source.tree, originalsId);
+            if (!sources.isEmpty()) {
+                FolderSaveStore from = new FolderSaveStore(activity, source.tree, sources.get(0));
                 from.refresh();
                 for (String name : from.list()) {
                     byte[] data = from.read(name);
                     if (data != null) originals.put(name, data);
                 }
+            }
+            if (originals.isEmpty()) {
+                // Nothing to restore from: never empty the folder that holds the only saves.
+                finishWith(activity.getString(R.string.save_manager_no_originals));
+                return;
             }
             for (String name : new ArrayList<>(store.list())) store.delete(name);
             store.refresh();
