@@ -113,16 +113,19 @@ public class PlayerActivity extends LocalizedActivity {
         virtualControls=new VirtualControllerView(this,controllers);
         root.addView(virtualControls,new FrameLayout.LayoutParams(-1,-1));
         menuButton=Ui.button(this,"⋮",this::openMenu);menuButton.setTextSize(24);menuButton.setAlpha(MENU_ALPHA);
+        menuButton.setBackground(Ui.surface(this,0x8C120C22,Ui.dp(this,12),true));
         menuButton.setContentDescription(getString(R.string.app_menu));menuButton.setFocusable(false);
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(Ui.dp(this,52),Ui.dp(this,48),Gravity.TOP|Gravity.END);
         bp.setMargins(0,Ui.dp(this,8),Ui.dp(this,10),0);root.addView(menuButton,bp);
         quickTouch=new QuickTouchToggle(this,this::refreshVirtualController);
         FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48),Gravity.TOP|Gravity.END);
         tp.setMarginEnd(Ui.dp(this,68));tp.topMargin=Ui.dp(this,8);
+        quickTouch.button.setBackground(Ui.surface(this,0x8C120C22,Ui.dp(this,12),true));
         root.addView(quickTouch.button,tp);
         if(cheats!=null){
             cheatShortcut=Ui.iconButton(this,R.drawable.ic_cheat_shortcut,getString(R.string.cheats_title),()->{if(cheatOverlayOpen)onBackPressed();else openCheatEngine();});
             cheatShortcut.setFocusable(false);
+            cheatShortcut.setBackground(Ui.surface(this,0x8C120C22,Ui.dp(this,12),true));
             cheatShortcut.setAlpha(.9f);
             FrameLayout.LayoutParams cp=new FrameLayout.LayoutParams(Ui.dp(this,48),Ui.dp(this,48),Gravity.TOP|Gravity.END);
             cp.setMarginEnd(Ui.dp(this,124));cp.topMargin=Ui.dp(this,8);root.addView(cheatShortcut,cp);

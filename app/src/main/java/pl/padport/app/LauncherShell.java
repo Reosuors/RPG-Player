@@ -68,7 +68,7 @@ final class LauncherShell {
         Night(Activity a,boolean ambient){super(a);this.ambient=ambient;Random r=new Random(31);for(int i=0;i<stars.length;i++)stars[i]=r.nextFloat();}
         @Override protected void onDraw(Canvas c){
             float w=getWidth(),h=getHeight();if(w<1||h<1)return;
-            paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff18103D,0xff3A246A,0xff7851BA},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
+            paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff150C36,0xff31205E,0xff5E3C96},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);
             paint.setShader(new RadialGradient(w*.58f,h*.49f,Math.max(w,h)*.53f,new int[]{0xA8B679E1,0x00B679E1},null,Shader.TileMode.CLAMP));c.drawRect(0,0,w,h,paint);paint.setShader(null);
             paint.setColor(0xB4EFD8FF);for(int i=0;i<stars.length;i+=2){float x=stars[i]*w,y=stars[i+1]*h*.72f;c.drawCircle(x,y,(i%10==0?1.9f:.85f)*getResources().getDisplayMetrics().density,paint);}
             if(ambient){

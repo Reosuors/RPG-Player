@@ -127,8 +127,8 @@ public class MainActivity extends LocalizedActivity {
         card.addView(thumb,new LinearLayout.LayoutParams(dp(Math.min(96,Math.max(64,width/5))),dp(62)));
         LinearLayout text=Ui.column(this);text.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
         text.setPadding(dp(10),0,dp(10),0);
-        TextView title=LauncherShell.text(this,getString(R.string.continue_playing),18,Ui.TEXT);title.setTypeface(Ui.medium());title.setMaxLines(1);
-        TextView detail=LauncherShell.text(this,last==null?getString(R.string.launcher_none):last.optString("title"),12,0xFFD9C6FF);
+        TextView title=LauncherShell.text(this,getString(R.string.continue_playing),20,Ui.TEXT);title.setTypeface(Ui.medium());title.setMaxLines(1);
+        TextView detail=LauncherShell.text(this,last==null?getString(R.string.launcher_none):last.optString("title"),14,0xFFD9C6FF);
         detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.addView(title,new LinearLayout.LayoutParams(-1,-2));text.addView(detail,new LinearLayout.LayoutParams(-1,-2));
         card.addView(text,new LinearLayout.LayoutParams(0,-2,1));
@@ -187,7 +187,7 @@ public class MainActivity extends LocalizedActivity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);root.addView(card,lp);
 
         LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));line.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        TextView title=LauncherShell.text(this,getString(R.string.launcher_games),17,Ui.TEXT);title.setTypeface(Ui.medium());
+        TextView title=LauncherShell.text(this,getString(R.string.launcher_games),20,Ui.TEXT);title.setTypeface(Ui.medium());
         line.addView(title,new LinearLayout.LayoutParams(-2,-2));
         if(!games.isEmpty()){
             TextView count=LauncherShell.text(this,getString(R.string.library_count,games.size()),12,0xFFD9C6FF);
@@ -220,7 +220,7 @@ public class MainActivity extends LocalizedActivity {
     }
     private void heading(int label,boolean seeAll){
         LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));
-        TextView title=LauncherShell.text(this,getString(label),17,Ui.TEXT);title.setTypeface(Ui.medium());
+        TextView title=LauncherShell.text(this,getString(label),20,Ui.TEXT);title.setTypeface(Ui.medium());
         line.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         if(seeAll){
             Button all=Ui.button(this,getString(R.string.launcher_all),()->selectTab(LauncherShell.LIBRARY));

@@ -44,7 +44,7 @@ final class GameCard extends LinearLayout {
         // Until the artwork loads (or when there is none): the title's first letter.
         placeholder=new TextView(activity);
         placeholder.setText(title.isEmpty()?"?":title.substring(0,title.offsetByCodePoints(0,1)).toUpperCase());
-        placeholder.setTextSize(hero?56:40);placeholder.setTextColor(Ui.OUTLINE);placeholder.setTypeface(Ui.mono());
+        placeholder.setTextSize(hero?60:44);placeholder.setTextColor(Ui.OUTLINE);placeholder.setTypeface(Ui.mono());
         placeholder.setGravity(Gravity.CENTER);placeholder.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         art.addView(placeholder,new FrameLayout.LayoutParams(-1,-1));
         if(side)addView(art,new LayoutParams(0,-2,.42f));
@@ -56,7 +56,7 @@ final class GameCard extends LinearLayout {
         if(side){info.setGravity(Gravity.CENTER_VERTICAL);addView(info,new LayoutParams(0,-1,.58f));}
         else addView(info,new LayoutParams(-1,-2));
 
-        TextView name=Ui.text(activity,title,hero?22:14,Ui.TEXT);name.setTypeface(Ui.medium());name.setPadding(0,0,0,0);
+        TextView name=Ui.text(activity,title,hero?24:16,Ui.TEXT);name.setTypeface(Ui.medium());name.setPadding(0,0,0,0);
         name.setMaxLines(hero?2:1);name.setEllipsize(TextUtils.TruncateAt.END);
 
         LinearLayout meta=Ui.row(activity);
