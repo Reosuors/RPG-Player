@@ -359,4 +359,13 @@
     <string name="vn_apk_keyboard_hint">Game text</string>
     <string name="vn_apk_keyboard_help">First open a text field in the game. Then enter text here and tap Insert.</string>
     <string name="vn_apk_keyboard_send">Insert</string>
+    <string name="save_manager">Save manager</string>
+    <string name="save_manager_slot">Slot %1$d</string>
+    <string name="save_manager_delete">Delete</string>
+    <string name="save_manager_confirm">Delete save slot %1$d? A backup is made first and the other slots are left alone.</string>
+    <string name="save_manager_deleted">Save slot deleted.</string>
+    <string name="save_manager_backup">Backup: %1$s</string>
+    <string name="save_manager_none">No save files for this game.</string>
+    <string name="save_manager_failed">Failed: %1$s</string>
+    <string name="save_manager_unknown">No details</string>
 </resources>

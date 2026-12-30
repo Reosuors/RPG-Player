@@ -257,7 +257,7 @@ public class PlayerActivity extends LocalizedActivity {
         }
         pauseGame();
         String[] options=source==null?new String[]{getString(R.string.back_to_test),getString(R.string.controller_mapping),getString(R.string.diagnostics_copy_log),getString(R.string.close_tester)}
-            :new String[]{getString(R.string.back_to_game),getString(R.string.controller_mapping),getString(R.string.customize_touch_controls),getString(R.string.export_saves),getString(R.string.import_saves),getString(R.string.diagnostics_copy_log),getString(R.string.back_to_library)};
+            :new String[]{getString(R.string.back_to_game),getString(R.string.controller_mapping),getString(R.string.customize_touch_controls),getString(R.string.export_saves),getString(R.string.import_saves),getString(R.string.save_manager),getString(R.string.diagnostics_copy_log),getString(R.string.back_to_library)};
         LinearLayout settings=Ui.column(this);
         settings.addView(VirtualControllerSettings.checkbox(this,enabled->refreshVirtualController()));
         if(source!=null)settings.addView(DisplayRate.checkbox(this));
@@ -270,8 +270,9 @@ public class PlayerActivity extends LocalizedActivity {
             else if(source!=null && n==2)startActivity(new Intent(this,PadLayoutEditorActivity.class).putExtra("game",source.id));
             else if(source!=null && n==3){exporting=true;js("PadPort.exportSaves()");}
             else if(source!=null && n==4)SaveSourcePicker.show(this,IMPORT,FolderSaves.extension(source));
-            else if(n==(source==null?2:5))showLog();
-            else if(n==(source==null?3:6))finish();
+            else if(source!=null && n==5)SaveManagerScreen.show(this,source);
+            else if(n==(source==null?2:6))showLog();
+            else if(n==(source==null?3:7))finish();
 
         });
         menu.setOnDismissListener(d->{menu=null;menuHandler.post(()->recoverInput(false));});menu.show();refreshCheatShortcut();

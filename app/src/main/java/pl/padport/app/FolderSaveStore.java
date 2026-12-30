@@ -1,0 +1,144 @@
+package pl.padport.app;
+
+import android.content.ContentResolver;
+import android.content.Context;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The save folder of one MV/MZ game, seen as plain files the save manager can list, back up,
+ * delete from and write to. Only documents directly inside a save directory are reachable.
+ */
+final class FolderSaveStore implements SaveManager.Store {
+    private static final int MAX_FILE = 512 * 1024;
+    private final ContentResolver store;
+    private final Uri tree;
+    private final String dirId;
+    private final Map<String, String> documents = new LinkedHashMap<>();
+
+    FolderSaveStore(Context context, Uri tree, String dirId) {
+        this.store = context.getContentResolver();
+        this.tree = tree;
+        this.dirId = dirId;
+    }
+
+    /** Finds the save directory of the tree, or null when the game has none yet. */
+    static String saveDir(Context context, Uri tree, String rootDocumentId, String prefix) throws IOException {
+        ContentResolver store = context.getContentResolver();
+        String parent = rootDocumentId;
+        if (!prefix.isEmpty()) {
+            String name = prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
+            for (String part : name.split("/")) {
+                if (part.isEmpty()) continue;
+                parent = child(store, tree, parent, part);
+                if (parent == null) return null;
+            }
+        }
+        for (String name : new String[]{"save", "saves", ".save", ".saves"}) {
+            String found = child(store, tree, parent, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static String child(ContentResolver store, Uri tree, String parent, String name) throws IOException {
+        String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE};
+        String found = null;
+        try (Cursor cursor = store.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, parent), columns, null, null, null)) {
+            if (cursor == null) return null;
+            while (cursor.moveToNext()) {
+                if (!name.equalsIgnoreCase(cursor.getString(1))) continue;
+                if (!DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) continue;
+                if (found != null) throw new IOException("Ambiguous save directory");
+                found = cursor.getString(0);
+            }
+        }
+        return found;
+    }
+
+    /** Reloads the file names this store can reach. */
+    void refresh() throws IOException {
+        documents.clear();
+        String[] columns = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE};
+        try (Cursor cursor = store.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId), columns, null, null, null)) {
+            if (cursor == null) throw new IOException("Unreadable save directory");
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                if (name == null || DocumentsContract.Document.MIME_TYPE_DIR.equals(cursor.getString(2))) continue;
+                documents.put(name, cursor.getString(0));
+            }
+        }
+    }
+
+    @Override public Collection<String> list() { return new ArrayList<>(documents.keySet()); }
+
+    @Override public byte[] read(String path) throws IOException {
+        String id = documents.get(path);
+        if (id == null) return null;
+        Uri file = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        try (InputStream in = store.openInputStream(file)) {
+            if (in == null) throw new IOException("Unreadable save");
+            return GameSource.readBounded(in, MAX_FILE);
+        }
+    }
+
+    @Override public void write(String path, byte[] data) throws IOException {
+        if (data == null || data.length > MAX_FILE) throw new IOException("Invalid save size");
+        String id = documents.get(path);
+        Uri file;
+        if (id == null) {
+            Uri createdUri = DocumentsContract.createDocument(store, DocumentsContract.buildDocumentUriUsingTree(tree, dirId),
+                "application/octet-stream", path);
+            String created = DocumentsContract.getDocumentId(createdUri);
+            documents.put(path, created);
+            file = DocumentsContract.buildDocumentUriUsingTree(tree, created);
+        } else {
+            file = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        }
+        try (OutputStream out = store.openOutputStream(file, "wt")) {
+            if (out == null) throw new IOException("Unreadable save");
+            out.write(data);
+        }
+    }
+
+    @Override public void delete(String path) throws IOException {
+        String id = documents.get(path);
+        if (id == null) return;
+        DocumentsContract.deleteDocument(store, DocumentsContract.buildDocumentUriUsingTree(tree, id));
+        documents.remove(path);
+    }
+
+    /** Copies every save file and the index into app-private storage before anything changes. */
+    static File backup(Context context, String gameId, Collection<String> names, SaveManager.Store from) throws IOException {
+        File root = new File(context.getFilesDir(), "save-manager/" + gameId + "/" + System.currentTimeMillis());
+        if (!root.mkdirs() && !root.isDirectory()) throw new IOException("Cannot create the backup folder");
+        List<String> saved = new ArrayList<>();
+        for (String name : names) {
+            byte[] data = from.read(name);
+            if (data == null) continue;
+            try (FileOutputStream out = new FileOutputStream(new File(root, name))) {
+                out.write(data);
+            }
+            saved.add(name);
+        }
+        try (FileOutputStream out = new FileOutputStream(new File(root, "BACKUP.txt"))) {
+            out.write(("RPG Player save backup\n" + String.join("\n", saved) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        return root;
+    }
+}

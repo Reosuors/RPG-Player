@@ -358,4 +358,13 @@
     <string name="vn_apk_keyboard_hint">نص اللعبة</string>
     <string name="vn_apk_keyboard_help">افتح أولًا خانة كتابة داخل اللعبة. بعدها اكتب النص هنا واضغط إدراج.</string>
     <string name="vn_apk_keyboard_send">إدراج</string>
+    <string name="save_manager">مدير الحفظ</string>
+    <string name="save_manager_slot">خانة %1$d</string>
+    <string name="save_manager_delete">حذف</string>
+    <string name="save_manager_confirm">حذف خانة الحفظ %1$d؟ نعمل نسخة احتياطية قبل الحذف، وما نلمس باقي الخانات.</string>
+    <string name="save_manager_deleted">انحذفت خانة الحفظ.</string>
+    <string name="save_manager_backup">نسخة احتياطية: %1$s</string>
+    <string name="save_manager_none">ما في ملفات حفظ لهذه اللعبة.</string>
+    <string name="save_manager_failed">تعذّر: %1$s</string>
+    <string name="save_manager_unknown">بدون بيانات</string>
 </resources>
