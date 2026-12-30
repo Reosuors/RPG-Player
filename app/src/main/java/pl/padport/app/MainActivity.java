@@ -220,19 +220,29 @@ public class MainActivity extends LocalizedActivity {
             b.setBackground(Ui.surface(this,settingsTab==i?0xFF7146B5:0xFF261D44,dp(6),true));b.setSelected(settingsTab==i);
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);if(i>0)lp.setMarginStart(dp(4));tabs.addView(b,lp);
         }
-        LinearLayout body=Ui.column(this);body.setPadding(dp(8),dp(5),dp(8),dp(5));body.setBackground(LauncherShell.panel(this,0xFF211936,8,Ui.LINE));
+        LinearLayout body=Ui.column(this);body.setPadding(0,0,0,0);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,-2);bp.topMargin=dp(8);panel.addView(body,bp);
-        if(settingsTab==0)body.addView(DisplayRate.checkbox(this));
+        if(settingsTab==0)row(body,DisplayRate.checkbox(this));
         else if(settingsTab==1){
-            body.addView(VirtualControllerSettings.checkbox(this,ignored->{}));
-            body.addView(VirtualControllerSettings.transparencyControl(this));
-            body.addView(Ui.button(this,R.string.controllers_button,()->startActivity(new Intent(this,ControllerActivity.class))));
+            row(body,VirtualControllerSettings.checkbox(this,ignored->{}));
+            row(body,VirtualControllerSettings.transparencyControl(this));
+            row(body,Ui.button(this,R.string.controllers_button,()->startActivity(new Intent(this,ControllerActivity.class))));
         }else {
-            body.addView(Ui.button(this,R.string.dialogue_title,()->DialogueSettings.show(this,null,()->false,ignored->{},()->{})));
-            body.addView(Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
-            body.addView(Ui.button(this,R.string.dialogue_work_progress,()->DialogueWorkUi.showProgress(this)));
+            row(body,Ui.button(this,R.string.dialogue_title,()->DialogueSettings.show(this,null,()->false,ignored->{},()->{})));
+            row(body,Ui.button(this,R.string.dialogue_work_library,()->DialogueWorkUi.prepareLibrary(this)));
+            row(body,Ui.button(this,R.string.dialogue_work_progress,()->DialogueWorkUi.showProgress(this)));
         }
         return panel;
+    }
+    /** One settings card, in the shape of the reference: rounded plate, one control inside. */
+    private void row(LinearLayout body,android.view.View control){
+        LinearLayout plate=Ui.column(this);plate.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        plate.setPadding(dp(12),dp(10),dp(12),dp(10));
+        plate.setBackground(LauncherShell.panel(this,0xFF241A42,14,0xFF6E4BB0));
+        if(control.getParent()!=null)((android.view.ViewGroup)control.getParent()).removeView(control);
+        plate.addView(control,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);
+        body.addView(plate,lp);
     }
     private void about(){
         heading(R.string.launcher_about,false);
