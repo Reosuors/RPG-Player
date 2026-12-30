@@ -57,7 +57,7 @@ final class LauncherShell {
         TextView line=text(a,a.getString(R.string.launcher_adventure),20,0xFFF3DFFF);line.setTypeface(Typeface.create("serif",Typeface.ITALIC));line.setGravity(Gravity.CENTER);line.setPadding(Ui.dp(a,55),Ui.dp(a,5),Ui.dp(a,9),Ui.dp(a,5));line.setShadowLayer(5,1,2,0xFF150A35);box.addView(line,new FrameLayout.LayoutParams(-1,-1));return box;
     }
     /** Decorative violet skyline. No game's artwork or reference branding is used. */
-    private static final class Night extends View {
+    static final class Night extends View {
         private final boolean ambient;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);private final Path shape=new Path();private final float[] stars=new float[146];
         Night(Activity a,boolean ambient){super(a);this.ambient=ambient;Random r=new Random(31);for(int i=0;i<stars.length;i++)stars[i]=r.nextFloat();}
         @Override protected void onDraw(Canvas c){

@@ -75,25 +75,55 @@ public class MainActivity extends LocalizedActivity {
     }
     private int dp(int value){return Ui.dp(this,value);}
     private void showHome(List<JSONObject> games,int width){
-        boolean pair=width>=360;LinearLayout row=pair?Ui.row(this):Ui.column(this);
-        if(pair)row.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LTR);
         JSONObject last=!games.isEmpty()&&games.get(0).optLong("lastPlayed",0)>0?games.get(0):null;
-        LinearLayout resume=Ui.column(this);resume.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
-        resume.setGravity(android.view.Gravity.CENTER);resume.setPadding(dp(6),dp(4),dp(6),dp(4));
-        resume.setBackground(LauncherShell.gradient(this,0xFF8A50D2,0xFF5931AB,8));resume.setForeground(Ui.focusRing(this,dp(8)));
-        TextView action=LauncherShell.text(this,"▶  "+getString(R.string.continue_playing),pair?17:16,Ui.TEXT);action.setGravity(android.view.Gravity.CENTER);action.setTypeface(Ui.medium());action.setMaxLines(2);
-        resume.addView(action,new LinearLayout.LayoutParams(-1,-2));
-        TextView detail=LauncherShell.text(this,last==null?getString(R.string.launcher_none):getString(R.string.launcher_last,last.optString("title")),11,0xFFF1DEFE);
-        detail.setGravity(android.view.Gravity.CENTER);detail.setMaxLines(2);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);resume.addView(detail,new LinearLayout.LayoutParams(-1,-2));
-        if(last!=null){resume.setFocusable(true);resume.setClickable(true);resume.setOnClickListener(v->launchGame(last,GameEngine.player(this,last)));}
-        else resume.setAlpha(.76f);
-        row.addView(resume,pair?new LinearLayout.LayoutParams(0,dp(106),.32f):new LinearLayout.LayoutParams(-1,dp(76)));
-        LinearLayout.LayoutParams art=pair?new LinearLayout.LayoutParams(0,dp(106),.68f):new LinearLayout.LayoutParams(-1,dp(104));
-        if(pair)art.leftMargin=dp(9);else art.topMargin=dp(8);
-        row.addView(LauncherShell.banner(this),art);root.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        // His banner, drawn exactly as he drew it, with the app title already in the art.
+        LinearLayout bannerCard=Ui.column(this);bannerCard.setClipToOutline(true);
+        bannerCard.setBackground(LauncherShell.panel(this,0xFF1B1030,12,0xFF8A5CD0));
+        ImageView banner=new ImageView(this);banner.setImageResource(R.drawable.home_banner);
+        banner.setScaleType(ImageView.ScaleType.CENTER_CROP);banner.setContentDescription(getString(R.string.app_name));
+        bannerCard.addView(banner,new LinearLayout.LayoutParams(-1,Math.max(dp(92),Math.round(width*332f/957f))));
+        LinearLayout.LayoutParams bannerLp=new LinearLayout.LayoutParams(-1,-2);bannerLp.bottomMargin=dp(10);
+        root.addView(bannerCard,bannerLp);
+        root.addView(continueCard(last,width),new LinearLayout.LayoutParams(-1,-2));
+        root.addView(heroCard(),new LinearLayout.LayoutParams(-1,Math.max(dp(104),Math.round(width*0.30f))));
         heading(R.string.launcher_games,true);
         grid(games,width,true);
         if(games.isEmpty())root.addView(emptyLibrary());
+    }
+    /** Continue playing: the last game's own artwork, its name, and one play control. */
+    private LinearLayout continueCard(JSONObject last,int width){
+        LinearLayout card=Ui.row(this);card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(8),dp(7),dp(8),dp(7));card.setBackground(LauncherShell.panel(this,0xFF221640,12,0xFF8A5CD0));
+        card.setClipToOutline(true);
+        android.view.View thumb=new android.view.View(this);thumb.setBackground(LauncherShell.gradient(this,0xFF4B2A85,0xFF2A1748,8));
+        card.addView(thumb,new LinearLayout.LayoutParams(dp(Math.min(96,Math.max(64,width/5))),dp(62)));
+        LinearLayout text=Ui.column(this);text.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        text.setPadding(dp(10),0,dp(10),0);
+        TextView title=LauncherShell.text(this,getString(R.string.continue_playing),18,Ui.TEXT);title.setTypeface(Ui.medium());title.setMaxLines(1);
+        TextView detail=LauncherShell.text(this,last==null?getString(R.string.launcher_none):last.optString("title"),12,0xFFD9C6FF);
+        detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.addView(title,new LinearLayout.LayoutParams(-1,-2));text.addView(detail,new LinearLayout.LayoutParams(-1,-2));
+        card.addView(text,new LinearLayout.LayoutParams(0,-2,1));
+        TextView play=LauncherShell.text(this,"▶",20,Ui.TEXT);play.setGravity(android.view.Gravity.CENTER);play.setTypeface(Ui.medium());
+        play.setBackground(LauncherShell.gradient(this,0xFF9A5CE0,0xFF6A34B8,24));
+        card.addView(play,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        if(last!=null){card.setFocusable(true);card.setClickable(true);card.setForeground(Ui.focusRing(this,dp(12)));
+            card.setOnClickListener(v->launchGame(last,GameEngine.player(this,last)));}
+        else card.setAlpha(.76f);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);card.setLayoutParams(lp);
+        return card;
+    }
+    /** Decorative adventure card: drawn skyline only, the slogan is real text. */
+    private FrameLayout heroCard(){
+        FrameLayout box=new FrameLayout(this);box.setClipToOutline(true);
+        box.setBackground(LauncherShell.panel(this,0xFF160F2A,12,0xFF7B4FC0));
+        box.addView(new LauncherShell.Night(this,false),new FrameLayout.LayoutParams(-1,-1));
+        TextView line=LauncherShell.text(this,getString(R.string.launcher_adventure),19,0xFFF3E6FF);
+        line.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        line.setGravity(android.view.Gravity.CENTER);line.setShadowLayer(6,0,2,0xFF12072B);line.setMaxLines(2);
+        line.setPadding(dp(14),0,dp(14),0);
+        box.addView(line,new FrameLayout.LayoutParams(-1,-1));
+        return box;
     }
     private void heading(int label,boolean seeAll){
         LinearLayout line=Ui.row(this);line.setMinimumHeight(dp(44));
