@@ -112,18 +112,25 @@ final class FolderSaves {
     private static SaveLayout layout(String prefix,Collection<String> paths,boolean mv){
         var folders=new LinkedHashSet<String>();
         for(String name:SAVE_DIRS){folders.add(prefix+name+"/");folders.add(name+"/");}
-        List<SaveDir> dirs=new ArrayList<>();Set<Integer> seen=new HashSet<>(),ambiguous=new HashSet<>();
+        List<SaveDir> dirs=new ArrayList<>();Set<Integer> activeIds=new HashSet<>(),shippedIds=new HashSet<>(),ambiguous=new HashSet<>();
         Pattern pattern=mv?MV_SLOT:SLOT;String indexName=mv?"global.rpgsave":"global.rmmzsave";
         int found=0;
         for(String folder:folders){
+            // ".save"/".saves" hold the saves that shipped with the game; the game plays from
+            // "save"/"saves". When both carry the same slot the played one wins, quietly.
+            String lower=folder.toLowerCase(java.util.Locale.ROOT);
+            boolean shipped=lower.endsWith(".saves/")||lower.endsWith(".save/");
             Map<Integer,String> entries=new TreeMap<>();String global=null;boolean dupGlobal=false;
             for(String path:paths){
                 if(path.length()<=folder.length()||!path.regionMatches(true,0,folder,0,folder.length()))continue;
                 String name=path.substring(folder.length());
                 if(name.equalsIgnoreCase(indexName)){if(global!=null)dupGlobal=true;global=path;continue;}
                 var match=pattern.matcher(name);if(!match.matches())continue;
-                int id=Integer.parseInt(match.group(1));found++;
-                if(!seen.add(id))ambiguous.add(id);
+                int id=Integer.parseInt(match.group(1));
+                if(shipped&&activeIds.contains(id))continue;
+                found++;
+                if(shipped){if(!shippedIds.add(id))ambiguous.add(id);}
+                else if(!activeIds.add(id))ambiguous.add(id);
                 entries.put(id,path);
             }
             if(!entries.isEmpty())dirs.add(new SaveDir(global,dupGlobal,entries));

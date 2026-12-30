@@ -69,6 +69,32 @@ final class FolderSaveStore implements SaveManager.Store {
     }
 
 
+
+    /** The folder that shipped with the game and holds its original saves, or null. */
+    static String originalDir(Context context, Uri tree, String rootDocumentId, String prefix) throws IOException {
+        ContentResolver store = context.getContentResolver();
+        String parent = rootDocumentId;
+        if (!prefix.isEmpty()) {
+            String name = prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
+            for (String part : name.split("/")) {
+                if (part.isEmpty()) continue;
+                parent = child(store, tree, parent, part);
+                if (parent == null) return null;
+            }
+        }
+        for (String name : new String[]{".saves", ".save"}) {
+            String found = child(store, tree, parent, name);
+            if (found != null && hasSlotFile(store, tree, found)) return found;
+        }
+        if (prefix.isEmpty()) {
+            String www = child(store, tree, parent, "www");
+            if (www != null) for (String name : new String[]{".saves", ".save"}) {
+                String found = child(store, tree, www, name);
+                if (found != null && hasSlotFile(store, tree, found)) return found;
+            }
+        }
+        return null;
+    }
     /** True when this folder holds at least one save slot file of either engine. */
     private static boolean hasSlotFile(ContentResolver store, Uri tree, String dir) throws IOException {
         String[] columns = {DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE};

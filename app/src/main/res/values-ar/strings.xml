@@ -389,4 +389,12 @@
     <string name="save_manager_hint">كل تغيير ياخد نسخة احتياطية أول، وما نلمس غير الخانة يلي تختارها. بعد الحذف أو الاستبدال، ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد، لأن اللعبة تحفظ فهرس الحفظات من ذاكرتها.</string>
     <string name="save_manager_restart_note">ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد.</string>
     <string name="save_manager_details">تفاصيل</string>
+    <string name="save_manager_reset">إرجاع حفظات اللعبة الأصلية</string>
+    <string name="save_manager_reset_confirm">هذا يستبدل كل الحفظات بمجلد اللعبة بملفات الحفظ الأصلية يلي جاية مع اللعبة بمجلد .saves. وإذا اللعبة ما جاية معها حفظات، بيضل المجلد فاضي. نعمل نسخة احتياطية كاملة من الوضع الحالي قبل التبديل، وتقدر ترجعها من «استرجاع نسخة احتياطية».</string>
+    <string name="save_manager_reset_done">رجعت حفظات اللعبة الأصلية مكانها.</string>
+    <string name="save_manager_reset_restart">ارجع لقائمة البداية أو أعد تشغيل اللعبة.</string>
+    <string name="save_manager_restore_backup">استرجاع نسخة احتياطية</string>
+    <string name="save_manager_restore_confirm">نرجع الملفات من النسخة الاحتياطية %1$s؟ نعمل نسخة من الوضع الحالي أول.</string>
+    <string name="save_manager_restored">انرجعت %1$d ملفات من النسخة الاحتياطية.</string>
+    <string name="save_manager_no_backups">ما في نسخ احتياطية لهذه اللعبة.</string>
 </resources>

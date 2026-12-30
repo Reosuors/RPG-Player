@@ -390,4 +390,12 @@
     <string name="save_manager_hint">Every change is backed up first and only the slot you choose is touched. After a delete or a replace, go back to the title screen or restart the game before saving again, because the game rewrites the save index from its own memory.</string>
     <string name="save_manager_restart_note">Go back to the title screen or restart the game before saving again.</string>
     <string name="save_manager_details">Details</string>
+    <string name="save_manager_reset">Restore the game\'s original saves</string>
+    <string name="save_manager_reset_confirm">This replaces every save in the game\'s save folder with the save files that came with the game in its .saves folder. If the game shipped with none, the folder is left empty. A full backup of what is there now is written first, and you can bring it back with \"Restore a backup\".</string>
+    <string name="save_manager_reset_done">The game\'s original saves are back in place.</string>
+    <string name="save_manager_reset_restart">Go back to the title screen or restart the game.</string>
+    <string name="save_manager_restore_backup">Restore a backup</string>
+    <string name="save_manager_restore_confirm">Restore the files from backup %1$s? A backup of the current state is written first.</string>
+    <string name="save_manager_restored">%1$d files restored from the backup.</string>
+    <string name="save_manager_no_backups">No backups for this game yet.</string>
 </resources>

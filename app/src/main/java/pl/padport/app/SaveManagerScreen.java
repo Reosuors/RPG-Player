@@ -82,6 +82,8 @@ final class SaveManagerScreen {
                 LinearLayout holder = Ui.column(activity);
                 holder.addView(Ui.text(activity, activity.getString(R.string.save_manager_hint), 14, Ui.MUTED));
                 if (content != null) {
+                    content.addView(resetButton(store), 0);
+                    content.addView(backupButton(store), 1);
                     ScrollView scroll = new ScrollView(activity);
                     scroll.addView(content);
                     holder.addView(scroll);
@@ -97,6 +99,151 @@ final class SaveManagerScreen {
 
 
     /** What is really in the game's save folder, and why the scan accepted or refused it. */
+
+    /** Puts the game's save folder back to an empty state: every save goes, after a full backup. */
+    private View resetButton(FolderSaveStore store) {
+        LinearLayout box = Ui.column(activity);
+        box.setPadding(0, 0, 0, Ui.dp(activity, 10));
+        box.addView(Ui.button(activity, activity.getString(R.string.save_manager_reset), () -> confirmReset(store)));
+        return box;
+    }
+
+    private void confirmReset(FolderSaveStore store) {
+        new AlertDialog.Builder(activity).setTitle(R.string.save_manager_reset)
+            .setMessage(activity.getString(R.string.save_manager_reset_confirm))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save_manager_reset, (d, w) ->
+                new Thread(() -> reset(store), "save-manager-reset").start())
+            .show();
+    }
+
+    private void reset(FolderSaveStore store) {
+        String result;
+        try {
+            store.refresh();
+            File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
+            String originalsId = FolderSaveStore.originalDir(activity, source.tree, source.rootDocumentId, source.prefix);
+            int copied = 0;
+            if (originalsId != null) {
+                // The saves that shipped with the game go back exactly as they are.
+                FolderSaveStore originals = new FolderSaveStore(activity, source.tree, originalsId);
+                originals.refresh();
+                for (String name : originals.list()) {
+                    byte[] data = originals.read(name);
+                    if (data == null) continue;
+                    store.write(name, data);
+                    copied++;
+                }
+            } else {
+                // No shipped saves: leave the folder empty, like a game that was never played.
+                for (String name : new ArrayList<>(store.list())) store.delete(name);
+            }
+            store.refresh();
+            result = activity.getString(R.string.save_manager_reset_done)
+                + (copied > 0 ? " (" + copied + ")" : "")
+                + "\n" + activity.getString(R.string.save_manager_backup, backup.getAbsolutePath())
+                + "\n\n" + activity.getString(R.string.save_manager_reset_restart);
+        } catch (Exception | StackOverflowError error) {
+            result = activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage()));
+        }
+        finishWith(result);
+    }
+
+    /** Brings back every file of an earlier backup, newest first in the chooser. */
+    private View backupButton(FolderSaveStore store) {
+        LinearLayout box = Ui.column(activity);
+        box.setPadding(0, 0, 0, Ui.dp(activity, 10));
+        box.addView(Ui.button(activity, activity.getString(R.string.save_manager_restore_backup), () -> chooseBackup(store)));
+        return box;
+    }
+
+    private void chooseBackup(FolderSaveStore store) {
+        File[] dirs = backups();
+        if (dirs.length == 0) {
+            new AlertDialog.Builder(activity).setTitle(R.string.save_manager)
+                .setMessage(activity.getString(R.string.save_manager_no_backups))
+                .setPositiveButton(R.string.close, null).show();
+            return;
+        }
+        String[] labels = new String[dirs.length];
+        java.text.DateFormat format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+        for (int i = 0; i < dirs.length; i++) {
+            int files = 0;
+            String[] names = dirs[i].list();
+            if (names != null) for (String name : names) if (!"BACKUP.txt".equals(name)) files++;
+            labels[i] = format.format(new java.util.Date(dirs[i].lastModified())) + "  ·  " + files;
+        }
+        new AlertDialog.Builder(activity).setTitle(R.string.save_manager_restore_backup)
+            .setItems(labels, (d, which) -> confirmRestore(store, dirs[which]))
+            .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void confirmRestore(FolderSaveStore store, File dir) {
+        new AlertDialog.Builder(activity).setTitle(R.string.save_manager_restore_backup)
+            .setMessage(activity.getString(R.string.save_manager_restore_confirm, dir.getName()))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save_manager_restore_backup, (d, w) ->
+                new Thread(() -> restoreBackup(store, dir), "save-manager-restore").start())
+            .show();
+    }
+
+    private void restoreBackup(FolderSaveStore store, File dir) {
+        String result;
+        try {
+            store.refresh();
+            File safety = FolderSaveStore.backup(activity, source.id, store.list(), store);
+            String[] names = dir.list();
+            int restored = 0;
+            if (names != null) for (String name : names) {
+                if ("BACKUP.txt".equals(name)) continue;
+                byte[] data = readFile(new File(dir, name));
+                if (data == null) continue;
+                store.write(name, data);
+                restored++;
+            }
+            store.refresh();
+            result = activity.getString(R.string.save_manager_restored, restored)
+                + "\n" + activity.getString(R.string.save_manager_backup, safety.getAbsolutePath())
+                + "\n\n" + activity.getString(R.string.save_manager_reset_restart);
+        } catch (Exception | StackOverflowError error) {
+            result = activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage()));
+        }
+        finishWith(result);
+    }
+
+    private File[] backups() {
+        File root = new File(activity.getFilesDir(), "save-manager/" + source.id);
+        File[] dirs = root.listFiles(File::isDirectory);
+        if (dirs == null) return new File[0];
+        java.util.Arrays.sort(dirs, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return dirs;
+    }
+
+    private static byte[] readFile(File file) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            long total = 0;
+            while ((read = in.read(buffer)) > 0) {
+                total += read;
+                if (total > 64L * 1024 * 1024) return null;
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private void finishWith(String message) {
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (dialog != null) dialog.dismiss();
+            new AlertDialog.Builder(activity).setTitle(R.string.save_manager).setMessage(message)
+                .setPositiveButton(R.string.close, (d, w) -> open()).show();
+        });
+    }
     private void details(FolderSaveStore store) {
         new Thread(() -> {
             StringBuilder text = new StringBuilder();
