@@ -61,7 +61,7 @@ public class FolderSavesTest {
         data.put("saves/config.rpgsave",raw);data.put("saves/file0.rpgsave",raw);data.put("save/subdir/file9.rpgsave",raw);
         var result=FolderSaves.scanMv("Fixture MV","www/",data.keySet(),(path,limit)->data.get(path),1572,id->id==5);
         Set<Integer> ids=new TreeSet<>();for(int i=0;i<result.slots().length();i++)ids.add(result.slots().getJSONObject(i).getInt("id"));
-        assertEquals(Set.of(1,3,5),ids);assertEquals(9,result.found());assertEquals(6,result.rejected());
+        assertEquals(Set.of(1,3,5,8),ids);assertEquals(9,result.found());assertEquals(5,result.rejected());
         for(int i=0;i<result.slots().length();i++){
             var slot=result.slots().getJSONObject(i);assertEquals("Fixture MV",slot.getJSONObject("metadata").getString("title"));
             assertEquals("00:08:22",slot.getJSONObject("metadata").getString("playtime"));
@@ -82,11 +82,25 @@ public class FolderSavesTest {
         files.put(".saves/file4.rpgsave",raw);
         var ok=FolderSaves.scanMv("Fixture MV","www/",files.keySet(),(path,limit)->files.get(path),1572,id->id==5);
         Set<Integer> ids=new TreeSet<>();for(int i=0;i<ok.slots().length();i++)ids.add(ok.slots().getJSONObject(i).getInt("id"));
-        assertEquals(Set.of(1,3,4,9),ids); // 8 has an index entry claiming another title.
+        // 8 carries an index entry claiming another title; the payload still proves itself, so it is kept.
+        assertEquals(Set.of(1,3,4,8,9),ids);
         var mismatch=FolderSaves.scanMv("Fixture MV","www/",files.keySet(),(path,limit)->files.get(path),3000,id->id==5);
         assertEquals(2,mismatch.slots().length());
         assertEquals(1,mismatch.slots().getJSONObject(0).getInt("id"));
         assertEquals(3,mismatch.slots().getJSONObject(1).getInt("id"));
+    }
+    @Test public void recoversMvSavesWhoseIndexEntryNamesAnotherTitleOrGlobalId() throws Exception {
+        // The real index fixture carries an entry for slot 8 written under another game title.
+        byte[] raw=mv("slot"),index=mv("index");
+        Map<String,byte[]> files=new HashMap<>();
+        files.put("www/save/global.rpgsave",index);
+        files.put("www/save/file1.rpgsave",raw);
+        files.put("www/save/file8.rpgsave",raw);
+        var result=FolderSaves.scanMv("The Minimum Project","www/",files.keySet(),(path,limit)->files.get(path),1572,id->id==5);
+        Set<Integer> ids=new TreeSet<>();for(int i=0;i<result.slots().length();i++)ids.add(result.slots().getJSONObject(i).getInt("id"));
+        assertEquals(Set.of(1,8),ids);assertEquals(2,result.found());assertEquals(0,result.rejected());
+        for(int i=0;i<result.slots().length();i++)
+            assertEquals("The Minimum Project",result.slots().getJSONObject(i).getJSONObject("metadata").getString("title"));
     }
     @Test public void scanMZRootSavesAndRawZlibWithoutCrossPairing() throws Exception {
         JSONObject save=new JSONObject();

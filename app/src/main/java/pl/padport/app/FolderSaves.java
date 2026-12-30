@@ -153,11 +153,14 @@ final class FolderSaves {
                 for(var slot:dir.files().entrySet()){
                     int id=slot.getKey();JSONObject meta=info==null?null:info.optJSONObject(id);
                     if(layout.ambiguous().contains(id)){ambiguous++;continue;}
-                    // An empty MV index entry may come from an incomplete copy. A conflicting or invalid
-                    // entry is not empty: keep rejecting those, including every missing MZ entry.
-                    if(meta==null){if(!mv||(info!=null&&!info.isNull(id))){missingIndex++;continue;}}
-                    else if(!title.equals(meta.optString("title",null))||(mv&&!"RPGMV".equals(meta.optString("globalId",null)))||
-                        meta.toString().length()>16000||!safeJson(meta,0,true)){wrongIndex++;continue;}
+                    // Unsafe or oversized entries are never trusted, whatever they say.
+                    if(meta!=null&&(meta.toString().length()>16000||!safeJson(meta,0,true))){wrongIndex++;continue;}
+                    // A copy whose game title changed between releases, or an index written by another
+                    // build, must not cost the player the save: drop that entry and let the payload prove
+                    // itself below, exactly like a missing index entry. Every missing MZ entry stays rejected.
+                    boolean conflict=meta!=null&&(!title.equals(meta.optString("title",null))||(mv&&!"RPGMV".equals(meta.optString("globalId",null))));
+                    if(conflict)meta=null;
+                    if(meta==null&&(!mv||(info!=null&&!info.isNull(id)&&!conflict))){missingIndex++;continue;}
                     try{
                         byte[] raw=data.read(slot.getValue(),MAX_FILE);
                         if(raw==null||raw.length>remaining){limited++;continue;}
