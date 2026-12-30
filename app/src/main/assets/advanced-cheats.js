@@ -21,6 +21,9 @@
     const history=[];
     let host,ui,body,notice,dismissChoice,active='home',triggerFocus,undoState=null,busy=false;
     const presetKey='_padport_ace_preset_v1';
+    const designKey='_padport_cheat_design_v1';
+    const readDesign=()=>{try{return localStorage.getItem(designKey)==='old'?'old':'new';}catch(_){return 'new';}};
+    let design=readDesign();
     function read(kind){try{return runtime.list(kind);}catch(_){return 'unavailable';}}
     const rows=kind=>{const data=read(kind);return Array.isArray(data)?data:[];};
     function say(value){if(notice)notice.textContent=value;}
@@ -428,6 +431,21 @@
         panel.append(element('p',t('Changes last for this session; the save file is only written when the game saves itself.','التغيير بيمشي لهالجلسة بس؛ ملف الحفظ ما بينكتب إلا لما اللعبة تحفظ.')),'npc-note');
         return panel;
     }
+    function setDesign(next){
+        design=next==='old'?'old':'new';
+        try{localStorage.setItem(designKey,design);}catch(_){}
+        if(ui)ui.dataset.design=design;
+        render();
+        say(design==='old'?t('Classic cheat menu.','قائمة الغش القديمة.'):t('New cheat menu.','قائمة الغش الجديدة.'));
+    }
+    function designCard(){
+        const panel=card(t('Cheat menu look','شكل قائمة الغش'),'⚙');
+        panel.append(element('small',t('Switches this cheat menu only, not the rest of the app.','يبدّل قائمة الغش بس، مو باقي التطبيق.')));
+        const toggle=button(t(design==='old'?'Use the new design':'Use the classic design',
+            design==='old'?'رجّع التصميم الجديد':'استخدم التصميم القديم'),()=>setDesign(design==='old'?'new':'old'));
+        toggle.dataset.designSwitch='1';panel.append(toggle);
+        return panel;
+    }
     function render(){
         if(!host)return;body.replaceChildren();ui.dataset.view=active;
         for(const b of ui.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===active));
@@ -446,7 +464,7 @@
             const journal=card(t('This session’s edits','سجل تعديلات الجلسة'),'↶');journal.append(button(t('Undo last safe edit','تراجع عن آخر تعديل آمن'),undo));
             for(const item of history)journal.append(element('div',item,'entry'));
             if(typeof window.PadPortHost?.cheatBackupExport==='function')journal.append(button(t('Export latest pre-edit backup','صدّر آخر نسخة قبل التعديل'),()=>window.PadPortHost.cheatBackupExport()));
-            body.append(edits,npcCard(),presetPanel(),journal);
+            body.append(edits,npcCard(),presetPanel(),designCard(),journal);
         }
     }
     const controlSelector='button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)';
@@ -514,7 +532,7 @@
         host.id='padport-cheat-engine';host.lang=ar?'ar':'en';host.style.cssText='position:fixed;inset:0;z-index:2147483647';
         host.addEventListener('pointerdown',()=>ui.querySelector('[data-menu-focus]')?.removeAttribute('data-menu-focus'));
         const shadow=host.attachShadow({mode:'open'}), style=element('style',STYLES);shadow.append(style);
-        ui=element('section',null,'shell');ui.tabIndex=-1;ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
+        ui=element('section',null,'shell');ui.dataset.design=design;ui.tabIndex=-1;ui.setAttribute('role','dialog');ui.setAttribute('aria-modal','true');ui.setAttribute('aria-label',t('Cheat center','مركز الغش'));
         const title=element('header'), name=element('h2');name.append(element('bdi',limited(config.title,90)),element('span',' | '+t('Cheat center','مركز الغش')));name.dir=ar?'rtl':'ltr';
         const chips=element('div',null,'chips');const engineChip=element('b','MV / MZ');engineChip.title=config.engine;engineChip.prepend(element('i','✦'));chips.append(engineChip,element('b',t('In game','داخل اللعبة')),element('b',limited(config.appVersion,25)));
         const closeTop=decorate(button('',close,'cross'),'close','×');closeTop.setAttribute('aria-label',t('Close','إغلاق'));title.append(name,chips,closeTop);
@@ -633,6 +651,15 @@
       .shell[data-view=relations] .relationcols .card:nth-child(2){min-height:24.28em;grid-row:auto}.shell[data-view=relations] nav button{min-height:3.36em}.shell[data-view=relations] footer .notice{grid-column:2;text-align:center}
       .rel-banner>small{white-space:nowrap}.rel-row .rel-edit{font-size:.96em;padding:.54em .77em}.rel-value{min-width:4.7em}
     }
+    .shell[data-design=old]{background:#0d0d12!important;border:1px solid #3a3a46!important}
+    .shell[data-design=old] *{border-radius:.16em!important;box-shadow:none!important;text-shadow:none!important;background-image:none!important;transition:none!important;font-family:system-ui,-apple-system,sans-serif!important}
+    .shell[data-design=old] header{background:#15151d!important;border-bottom:1px solid #3a3a46!important}
+    .shell[data-design=old] nav button,.shell[data-design=old] .card,.shell[data-design=old] button,.shell[data-design=old] input,.shell[data-design=old] select{background:#17171f!important;border:1px solid #3a3a46!important;color:#e6e6ee!important}
+    .shell[data-design=old] nav button[aria-pressed=true]{background:#2c2c3a!important;border-color:#8a8aa0!important;color:#fff!important}
+    .shell[data-design=old] .chips b{background:#1d1d26!important;color:#cfcfda!important}
+    .shell[data-design=old] .mode,.shell[data-design=old] .modegrid::before,.shell[data-design=old] .modegrid::after,.shell[data-design=old] footer{background:#17171f!important}
+    .shell[data-design=old] h2,.shell[data-design=old] h3,.shell[data-design=old] .notice{color:#f2f2f7!important;font-weight:600!important}
+    .shell[data-design=old] .shell,.shell[data-design=old] .interior{background:#0d0d12!important}
     `;
     window.PadPortAdvancedCheats=Object.freeze({open,close,back,navigate,textResult,active:()=>!!host});
 })();
