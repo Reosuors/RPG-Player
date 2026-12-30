@@ -77,6 +77,7 @@ final class SaveManagerScreen {
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 LinearLayout holder = Ui.column(activity);
+                holder.addView(Ui.text(activity, activity.getString(R.string.save_manager_hint), 14, Ui.MUTED));
                 if (content != null) {
                     ScrollView scroll = new ScrollView(activity);
                     scroll.addView(content);
@@ -98,10 +99,84 @@ final class SaveManagerScreen {
         TextView name = Ui.text(activity, label, 16, Ui.TEXT);
         name.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         line.addView(name);
+        line.addView(Ui.button(activity, activity.getString(R.string.save_manager_replace), () -> chooseSource(store, id, ids, meta)));
         line.addView(Ui.button(activity, activity.getString(R.string.save_manager_delete), () -> confirm(store, id, ids)));
         return line;
     }
 
+
+    /** Replacing an occupied slot: pick which other slot supplies the save, then confirm. */
+    private void chooseSource(FolderSaveStore store, int target, List<Integer> ids, JSONObject targetMeta) {
+        List<Integer> others = new ArrayList<>();
+        for (int id : ids) if (id != target) others.add(id);
+        if (others.isEmpty()) {
+            new AlertDialog.Builder(activity).setTitle(R.string.save_manager)
+                .setMessage(activity.getString(R.string.save_manager_replace_needs_slot))
+                .setPositiveButton(R.string.close, null).show();
+            return;
+        }
+        String[] labels = new String[others.size()];
+        for (int i = 0; i < others.size(); i++) labels[i] = activity.getString(R.string.save_manager_slot, others.get(i));
+        new AlertDialog.Builder(activity).setTitle(activity.getString(R.string.save_manager_replace_from, target))
+            .setItems(labels, (d, which) -> confirmReplace(store, target, others.get(which), ids, targetMeta))
+            .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void confirmReplace(FolderSaveStore store, int target, int source, List<Integer> ids, JSONObject targetMeta) {
+        new AlertDialog.Builder(activity).setTitle(R.string.save_manager)
+            .setMessage(activity.getString(R.string.save_manager_replace_confirm, target, source))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save_manager_replace, (d, w) ->
+                new Thread(() -> replace(store, target, source, ids, targetMeta), "save-manager-replace").start())
+            .show();
+    }
+
+    private void replace(FolderSaveStore store, int target, int sourceId, List<Integer> ids, JSONObject targetMeta) {
+        String result;
+        try {
+            byte[] payload = store.read(SaveManager.slotName(sourceId, mv));
+            if (payload == null || payload.length == 0) {
+                result = activity.getString(R.string.save_manager_failed, activity.getString(R.string.save_manager_none));
+            } else {
+                File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
+                store.refresh();
+                // The slot list after the change: every slot stays as it is, the target takes the
+                // source slot's details, and the source slot is untouched.
+                JSONObject sourceMeta = null;
+                FolderSaves.Candidate batch = FolderSaves.scan(source);
+                List<SaveManager.Slot> after = new ArrayList<>();
+                for (int i = 0; i < batch.slots().length(); i++) {
+                    JSONObject slot = batch.slots().optJSONObject(i);
+                    if (slot == null) continue;
+                    int id = slot.optInt("id");
+                    if (id != target && id != sourceId) {
+                        JSONObject meta = slot.optJSONObject("metadata");
+                        after.add(new SaveManager.Slot(id, meta == null ? "" : meta.optString("title", ""),
+                            meta == null ? "" : meta.optString("playtime", ""), meta == null ? 0L : meta.optLong("timestamp", 0L)));
+                    } else if (id == sourceId) {
+                        sourceMeta = slot.optJSONObject("metadata");
+                    }
+                }
+                JSONObject meta = sourceMeta != null ? sourceMeta : targetMeta;
+                after.add(new SaveManager.Slot(target, meta == null ? "" : meta.optString("title", ""),
+                    meta == null ? "" : meta.optString("playtime", ""), meta == null ? 0L : meta.optLong("timestamp", 0L)));
+                SaveManager.Plan plan = SaveManager.replaceSlot(store, mv, new SaveManager.Slot(target, "", "", 0L), payload, after);
+                SaveManager.apply(store, plan);
+                store.refresh();
+                result = activity.getString(R.string.save_manager_replaced) + " " + activity.getString(R.string.save_manager_backup, backup.getName())
+                    + "\n\n" + activity.getString(R.string.save_manager_restart_note);
+            }
+        } catch (Exception | StackOverflowError error) {
+            result = activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage()));
+        }
+        String message = result;
+        activity.runOnUiThread(() -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            if (dialog != null) dialog.dismiss();
+            new AlertDialog.Builder(activity).setTitle(R.string.save_manager).setMessage(message)
+                .setPositiveButton(R.string.close, (d, w) -> open()).show();
+        });
+    }
     private void confirm(FolderSaveStore store, int id, List<Integer> ids) {
         new AlertDialog.Builder(activity).setTitle(R.string.save_manager)
             .setMessage(activity.getString(R.string.save_manager_confirm, id))
@@ -129,7 +204,8 @@ final class SaveManagerScreen {
             SaveManager.Plan plan = SaveManager.deleteSlot(store, mv, new SaveManager.Slot(id, "", "", 0L), remaining);
             SaveManager.apply(store, plan);
             store.refresh();
-            result = activity.getString(R.string.save_manager_deleted) + " " + activity.getString(R.string.save_manager_backup, backup.getName());
+            result = activity.getString(R.string.save_manager_deleted) + " " + activity.getString(R.string.save_manager_backup, backup.getName())
+                + "\n\n" + activity.getString(R.string.save_manager_restart_note);
         } catch (Exception | StackOverflowError error) {
             result = activity.getString(R.string.save_manager_failed, String.valueOf(error.getMessage()));
         }

@@ -382,4 +382,11 @@
     <string name="display_brightness_auto">Automatic</string>
     <string name="display_fullscreen">Fullscreen</string>
     <string name="display_keep_awake">Keep the screen awake while playing</string>
+    <string name="save_manager_replace">Replace</string>
+    <string name="save_manager_replace_from">Replace slot %1$d with the save from:</string>
+    <string name="save_manager_replace_needs_slot">There is no other slot to copy from. Import or copy a save file first.</string>
+    <string name="save_manager_replace_confirm">Replace slot %1$d with the save in slot %2$d? A backup is made first and the other slot stays as it is.</string>
+    <string name="save_manager_replaced">Save slot replaced.</string>
+    <string name="save_manager_hint">Every change is backed up first and only the slot you choose is touched. After a delete or a replace, go back to the title screen or restart the game before saving again, because the game rewrites the save index from its own memory.</string>
+    <string name="save_manager_restart_note">Go back to the title screen or restart the game before saving again.</string>
 </resources>

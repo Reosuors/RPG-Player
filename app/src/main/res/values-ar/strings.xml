@@ -381,4 +381,11 @@
     <string name="display_brightness_auto">تلقائي</string>
     <string name="display_fullscreen">ملء الشاشة</string>
     <string name="display_keep_awake">إبقاء الشاشة مضاءة أثناء اللعب</string>
+    <string name="save_manager_replace">استبدال</string>
+    <string name="save_manager_replace_from">استبدال خانة %1$d بملف حفظ من:</string>
+    <string name="save_manager_replace_needs_slot">ما في خانة ثانية نستبدل منها. انسخ ملف الحفظ أو استورده أول.</string>
+    <string name="save_manager_replace_confirm">نستبدل خانة %1$d بملف الحفظ يلي بخانة %2$d؟ نعمل نسخة احتياطية أول، والخانة الثانية تضل زي ما هي.</string>
+    <string name="save_manager_replaced">انستبدلت خانة الحفظ.</string>
+    <string name="save_manager_hint">كل تغيير ياخد نسخة احتياطية أول، وما نلمس غير الخانة يلي تختارها. بعد الحذف أو الاستبدال، ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد، لأن اللعبة تحفظ فهرس الحفظات من ذاكرتها.</string>
+    <string name="save_manager_restart_note">ارجع لقائمة البداية أو أعد تشغيل اللعبة قبل ما تحفظ من جديد.</string>
 </resources>
