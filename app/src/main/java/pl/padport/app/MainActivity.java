@@ -245,13 +245,59 @@ public class MainActivity extends LocalizedActivity {
         body.addView(plate,lp);
     }
     private void about(){
+        LinearLayout head=Ui.row(this);head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView mark=LauncherShell.text(this,"\u2726",22,0xFFC9A6FF);mark.setGravity(android.view.Gravity.CENTER);
+        head.addView(mark,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout names=Ui.column(this);names.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        TextView name=LauncherShell.text(this,getString(R.string.app_name),20,Ui.TEXT);name.setTypeface(Ui.medium());
+        TextView version=LauncherShell.text(this,getString(R.string.about_version,BuildConfig.VERSION_NAME),12,0xFFC9A6FF);
+        names.addView(name);names.addView(version);
+        head.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(head,new LinearLayout.LayoutParams(-1,-2));
         heading(R.string.launcher_about,false);
-        LinearLayout plate=Ui.card(this);plate.addView(Ui.title(this,getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME));
-        plate.addView(Ui.text(this,R.string.launcher_about_text,14,Ui.MUTED));
-        plate.addView(Ui.text(this,R.string.launcher_engines,16,Ui.TEXT));plate.addView(Ui.text(this,R.string.library_hint,13,Ui.MUTED));
-        plate.addView(Ui.text(this,R.string.launcher_licenses,16,Ui.TEXT));
-        plate.addView(Ui.text(this,"RPG Player / PadPort: GPL-3.0-or-later\nEasyRPG Player • mkxp-z • GeckoView",13,Ui.MUTED));
-        root.addView(plate,new LinearLayout.LayoutParams(-1,-2));
+        // Version card
+        LinearLayout plate=aboutPlate();
+        LinearLayout line=Ui.row(this);line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout left=Ui.column(this);left.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        TextView big=LauncherShell.text(this,getString(R.string.app_name)+" "+BuildConfig.VERSION_NAME,24,Ui.TEXT);big.setTypeface(Ui.medium());
+        left.addView(big);
+        left.addView(LauncherShell.text(this,getString(R.string.about_current_version),13,0xFFCDB6F5));
+        line.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+        TextView chip=LauncherShell.text(this,"R2",20,0xFFE9D9FF);chip.setGravity(android.view.Gravity.CENTER);chip.setTypeface(Ui.medium());
+        chip.setBackground(LauncherShell.gradient(this,0xFF9A5CE0,0xFF5A2FA8,18));line.addView(chip,new LinearLayout.LayoutParams(dp(64),dp(64)));
+        plate.addView(line);
+        plate.addView(LauncherShell.text(this,getString(R.string.launcher_about_text),13,Ui.MUTED));
+        root.addView(plate,plateParams());
+        // Engines card
+        LinearLayout engines=aboutPlate();
+        engines.addView(LauncherShell.text(this,getString(R.string.launcher_engines),17,Ui.TEXT));
+        engines.addView(LauncherShell.text(this,getString(R.string.library_hint),13,Ui.MUTED));
+        for(String engine:new String[]{"RPG Maker MV / MZ","RPG Maker XP / VX / VX Ace","RPG Maker 2000 / 2003"})engines.addView(engineRow(engine));
+        root.addView(engines,plateParams());
+        // Licences card
+        LinearLayout licences=aboutPlate();
+        licences.addView(LauncherShell.text(this,getString(R.string.launcher_licenses),17,Ui.TEXT));
+        for(String entry:new String[]{"RPG Player / PadPort — GPL-3.0-or-later","EasyRPG Player","mkxp-z","GeckoView"})
+            licences.addView(LauncherShell.text(this,entry,13,Ui.MUTED));
+        root.addView(licences,plateParams());
+    }
+    private LinearLayout aboutPlate(){
+        LinearLayout plate=Ui.column(this);plate.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_LOCALE);
+        plate.setPadding(dp(14),dp(12),dp(14),dp(12));
+        plate.setBackground(LauncherShell.panel(this,0xFF201640,16,0xFF6E4BB0));
+        return plate;
+    }
+    private LinearLayout.LayoutParams plateParams(){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);return lp;
+    }
+    private LinearLayout engineRow(String engine){
+        LinearLayout row=Ui.row(this);row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10),dp(9),dp(10),dp(9));row.setBackground(LauncherShell.panel(this,0xFF2A1D4E,12,0xFF5B3F9B));
+        TextView tick=LauncherShell.text(this,"\u2713",15,0xFF9BE6A8);row.addView(tick,new LinearLayout.LayoutParams(dp(24),-2));
+        TextView name=LauncherShell.text(this,engine,14,Ui.TEXT);row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView rtl=LauncherShell.text(this,"RTL",12,0xFFC9A6FF);row.addView(rtl);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);row.setLayoutParams(lp);
+        return row;
     }
     private GameCard card(JSONObject game,GameCard.Style style,boolean wide){
         // Engine is read at launch time, so a change in the ⋮ menu applies to the next Play.

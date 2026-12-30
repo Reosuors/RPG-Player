@@ -369,4 +369,6 @@
     <string name="save_manager_unknown">بدون بيانات</string>
     <string name="library_search">ابحث عن لعبة…</string>
     <string name="library_no_match">ما في لعبة بهذا الاسم.</string>
+    <string name="about_version">الإصدار الحالي %1$s</string>
+    <string name="about_current_version">الإصدار الحالي</string>
 </resources>

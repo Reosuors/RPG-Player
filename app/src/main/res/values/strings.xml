@@ -370,4 +370,6 @@
     <string name="save_manager_unknown">No details</string>
     <string name="library_search">Search games…</string>
     <string name="library_no_match">No game by that name.</string>
+    <string name="about_version">Current version %1$s</string>
+    <string name="about_current_version">Current version</string>
 </resources>
