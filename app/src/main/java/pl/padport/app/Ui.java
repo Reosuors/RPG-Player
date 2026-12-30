@@ -19,7 +19,7 @@ final class Ui {
     // Violet surfaces and pale type, following the launcher's reference palette.
     static final int BG=0xFF141028,CARD=0xFF2A2146,SURFACE=0xFF382861,OUTLINE=0xFF8064A4,
         TEXT=0xFFF7EEFF,MUTED=0xFFDCD0EC,ACCENT=0xFFB88BFA,ACCENT_TEXT=0xFFD4B5FF,
-        RAISED=0xFF221A3D,LINE=0xFF3B2B61,META=0xFFC0ABD9,WORDMARK=0xFFE0C5FF;
+        RAISED=0xE01B1237,LINE=0x59B98CF0,META=0xFFC0ABD9,WORDMARK=0xFFE0C5FF;
     private static final int[][] STATES={
         {-android.R.attr.state_enabled},{android.R.attr.state_pressed},{android.R.attr.state_focused},
         {android.R.attr.state_selected},{android.R.attr.state_hovered},{}

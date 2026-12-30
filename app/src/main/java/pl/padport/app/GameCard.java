@@ -37,7 +37,7 @@ final class GameCard extends LinearLayout {
 
         // 16:9 everywhere; beside the text (wide hero) it is the image column that sets the card's height.
         AspectFrame art=new AspectFrame(activity,9f/16f);
-        art.setBackgroundColor(Ui.LINE);
+        art.setBackgroundColor(Ui.RAISED);
         picture=new ImageView(activity);picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
         picture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         art.addView(picture,new FrameLayout.LayoutParams(-1,-1));
