@@ -24,11 +24,20 @@ final class VirtualPadLayout {
         dpadX=clamp(cx,dpadRadius,width-dpadRadius);
         dpadY=clamp(cy,dpadRadius,height-dpadRadius);
         float right=width-100*unit,bcy=height-94*unit,gap=48*unit,r=26*unit;
+        // Fresh installs follow the reference art: confirm at the right of the cluster,
+        // cancel below it to the left, and the two gems beside them. A saved layout wins.
+        float ax=right,ay=bcy+gap,bx=right+gap,by=bcy,xx=right-gap,xy=bcy,yx=right,yy=bcy-gap;
+        if(config==null){
+            ax=right+.17f*gap;ay=bcy-.34f*gap;
+            bx=right-1.43f*gap;by=bcy+.73f*gap;
+            xx=right-1.32f*gap;xy=bcy-.53f*gap;
+            yx=right+1.5f*gap;yy=bcy+.38f*gap;
+        }
         buttons=new Button[]{
-            place(config,unit,"A",0,right,bcy+gap,r,r,true,width,height),
-            place(config,unit,"B",1,right+gap,bcy,r,r,true,width,height),
-            place(config,unit,"X",2,right-gap,bcy,r,r,true,width,height),
-            place(config,unit,"Y",3,right,bcy-gap,r,r,true,width,height),
+            place(config,unit,"A",0,ax,ay,r,r,true,width,height),
+            place(config,unit,"B",1,bx,by,r,r,true,width,height),
+            place(config,unit,"X",2,xx,xy,r,r,true,width,height),
+            place(config,unit,"Y",3,yx,yy,r,r,true,width,height),
             place(config,unit,"L1",4,24*unit+27*unit,height-218*unit+17*unit,27*unit,17*unit,false,width,height),
             place(config,unit,"L2",6,88*unit+27*unit,height-218*unit+17*unit,27*unit,17*unit,false,width,height),
             place(config,unit,"R2",7,width-142*unit+27*unit,height-218*unit+17*unit,27*unit,17*unit,false,width,height),
