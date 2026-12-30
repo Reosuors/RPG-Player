@@ -89,10 +89,10 @@ public class MainActivity extends LocalizedActivity {
         ImageView banner=new ImageView(this);banner.setImageResource(R.drawable.home_banner);
         banner.setScaleType(ImageView.ScaleType.CENTER_CROP);banner.setContentDescription(getString(R.string.app_name));
         bannerCard.addView(banner,new LinearLayout.LayoutParams(-1,Math.max(dp(92),Math.round(width*332f/957f))));
-        LinearLayout.LayoutParams bannerLp=new LinearLayout.LayoutParams(-1,-2);bannerLp.bottomMargin=dp(10);
-        root.addView(bannerCard,bannerLp);
         root.addView(continueCard(last,width),new LinearLayout.LayoutParams(-1,-2));
-        root.addView(heroCard(),new LinearLayout.LayoutParams(-1,Math.max(dp(104),Math.round(width*0.30f))));
+        // One adventure banner only, below the continue card, as in his picture.
+        LinearLayout.LayoutParams bannerLp=new LinearLayout.LayoutParams(-1,-2);bannerLp.topMargin=dp(10);bannerLp.bottomMargin=dp(10);
+        root.addView(bannerCard,bannerLp);
         heading(R.string.launcher_games,true);
         grid(games,width,true);
         if(games.isEmpty())root.addView(emptyLibrary());
@@ -119,18 +119,6 @@ public class MainActivity extends LocalizedActivity {
         else card.setAlpha(.76f);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(10);card.setLayoutParams(lp);
         return card;
-    }
-    /** Decorative adventure card: drawn skyline only, the slogan is real text. */
-    private FrameLayout heroCard(){
-        FrameLayout box=new FrameLayout(this);box.setClipToOutline(true);
-        box.setBackground(LauncherShell.panel(this,0xFF160F2A,12,0xFF7B4FC0));
-        box.addView(new LauncherShell.Night(this,false),new FrameLayout.LayoutParams(-1,-1));
-        TextView line=LauncherShell.text(this,getString(R.string.launcher_adventure),19,0xFFF3E6FF);
-        line.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
-        line.setGravity(android.view.Gravity.CENTER);line.setShadowLayer(6,0,2,0xFF12072B);line.setMaxLines(2);
-        line.setPadding(dp(14),0,dp(14),0);
-        box.addView(line,new FrameLayout.LayoutParams(-1,-1));
-        return box;
     }
     /** Library search: matches the game title the way the library shows it. */
     private static List<JSONObject> filter(List<JSONObject> games,String query){
