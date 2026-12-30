@@ -196,6 +196,30 @@
         });
         return {meters};
     }
+    const NPC_PARAMS=8;
+    // Non-playable characters: actors in the game database that are not in the party.
+    // Stats come from the live actor when the game has one, otherwise from the database.
+    function npcList(){
+        if(!valid()&&battleState()!=='ready')return [];
+        const actors=window.$dataActors, classes=window.$dataClasses;
+        if(!Array.isArray(actors))return [];
+        const party=Array.isArray(window.$gameParty?.members?.())?window.$gameParty.members():[];
+        const inParty=new Set(party.map(a=>a?.actorId?.()).filter(legalId));
+        const out=[];
+        for(let id=1;id<Math.min(actors.length,200001)&&out.length<200;id++){
+            const db=actors[id];
+            if(!legalId(id)||!db||db.id!==id||!clean(db.name)||inParty.has(id))continue;
+            const live=window.$gameActors?._data?.[id];
+            const level=live&&between(live.level,1,9999)?live.level:1;
+            const params=[];
+            for(let i=0;i<NPC_PARAMS;i++){
+                const value=live&&typeof live.param==='function'?live.param(i):(Array.isArray(db.params)?db.params[i]:undefined);
+                params.push(between(value,0,999999)?value:0);
+            }
+            out.push([id,clean(db.name),level,params,clean(classes?.[db.classId]?.name||'')]);
+        }
+        return out;
+    }
     function list(kind){
         if(kind==='modes'){
             if(!valid()&&battleState()!=='ready')return blockedState();
@@ -203,6 +227,7 @@
         }
         if(!valid())return blockedState();
         if(kind==='gold')return goldRange(window.$gameParty)||[];
+        if(kind==='npc')return npcList();
         const raw=tables();
         if(kind==='actor')return window.$gameParty.members().slice(0,32).flatMap(a=>{
             const id=a?.actorId?.(), name=clean(a?.name?.());return legalId(id)&&name?[[id,name,between(a.level,1,9999)?a.level:0]]:[];
@@ -274,6 +299,24 @@
                 if(!between(qty,1,99)||!item||item.id!==id||!clean(item.name)||(action==='item'&&item.itypeId===2)||!party.gainItem||!party.numItems)return 'unavailable';
                 const before=party.numItems(item);party.gainItem(item,qty,false);
                 return party.numItems(item)>before?'done':'unchanged';
+            }
+            if(action==='npc-stat'){
+                const npcId=id, index=actorId, wanted=Number(value);
+                const db=window.$dataActors?.[npcId];
+                if(!legalId(npcId)||!db||db.id!==npcId||!between(index,0,NPC_PARAMS-1)||!between(wanted,0,999999))return 'unavailable';
+                const live=window.$gameActors?._data?.[npcId];
+                if(live&&typeof live.param==='function'&&typeof live.addParam==='function'){
+                    const current=live.param(index);
+                    if(!between(current,0,999999))return 'unavailable';
+                    if(current===wanted)return 'unchanged';
+                    live.addParam(index,wanted-current);
+                    return live.param(index)===wanted?'done':'unavailable';
+                }
+                const params=Array.isArray(db.params)?db.params:null;
+                if(!params||!between(params[index],0,999999))return 'unavailable';
+                if(params[index]===wanted)return 'unchanged';
+                params[index]=wanted;
+                return params[index]===wanted?'done':'unavailable';
             }
             const actor=legalId(actorId)?party.members().find(a=>a?.actorId?.()===actorId):null;
             if(!actor)return 'unavailable';

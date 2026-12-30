@@ -7,7 +7,7 @@ function setup(engine='MZ'){
   class Scene_Map {}
   let gold=70,current=5,busy=false,reported=[];
   const w={__PADPORT_CONFIG__:{engine}, Scene_Map, SceneManager:{_scene:new Scene_Map},$gameMap:{isEventRunning:()=>busy},
-    $gameParty:{members:()=>[{recoverAll:()=>{current=100;}}],gold:()=>gold,maxGold:()=>1050,gainGold:value=>{gold+=value;}},
+    $gameParty:{members:()=>[{isActor:()=>true,recoverAll:()=>{current=100;},setTp:()=>{},maxTp:()=>100,hp:100,mp:100,tp:100,mhp:100,mmp:100}],gold:()=>gold,maxGold:()=>1050,gainGold:value=>{gold+=value;}},
     PadPortHost:{cheatResult:value=>reported.push(value)}};
   runInNewContext(source,{window:w});
   return {w, apply:x=>w.PadPortLocalCheats.apply(x), busy:()=>{busy=true;}, gold:()=>gold, hp:()=>current, reported};
@@ -18,7 +18,7 @@ for(const e of ['MV','MZ']){
  });
 }
 test('rejects event scenes, unsupported engines and unknown actions',()=>{
-  const f=setup();assert.equal(f.apply('teleport'),'unavailable'); f.busy();assert.equal(f.apply('gold'),'unavailable');assert.equal(setup('RGSS').apply('recover'),'unavailable');
+  const f=setup();assert.equal(f.apply('teleport'),'unavailable'); f.busy();assert.equal(f.apply('gold'),'wait-event');assert.equal(setup('RGSS').apply('recover'),'unavailable');
   const g=setup();g.w.SceneManager._scene={};g.w.PadPortLocalCheats.run('recover');assert.deepEqual(g.reported,['unavailable']);assert.equal(g.hp(),5);assert.equal(f.gold(),70);
 });
 test('catalog grants stock items and equipment and applies/removes a selected actor state',()=>{
@@ -70,4 +70,39 @@ for(const engine of ['MV','MZ'])test(`${engine} session-only toggles preserve no
  assert.equal(p.distancePerFrame(),0.09375);assert.equal(p.executeEncounter(),false);p.updateEncounterCount();assert.equal(p.tick,undefined);
  w.$gameMap.isEventRunning=()=>true;assert.equal(p.distancePerFrame(),0.0625);assert.equal(p.executeEncounter(),true);
  w.SceneManager._scene=new Scene_Battle();a.executeHpDamage(member,300);assert.equal(member.last,0);a.executeHpDamage(enemy,300);assert.equal(enemy.last,300);a.executeHpDamage(member,-200);assert.equal(member.last,-200);
+});
+
+test('non-playable characters list and edit their own stats only',()=>{
+ const f=setup(),w=f.w,api=w.PadPortLocalCheats;
+ const member={actorId:()=>1,name:()=>'Hero',level:3,param:i=>100+i};
+ const npcLive={level:7,param:i=>50+i,addParam:(i,n)=>{npcLive.stats[i]+=n;}};
+ npcLive.stats=[50,51,52,53,54,55,56,57];
+ npcLive.param=i=>npcLive.stats[i];
+ w.$gameParty.members=()=>[member];
+ w.$dataActors=[null,{id:1,name:'Hero',classId:1,params:[1,2,3,4,5,6,7,8]},
+   {id:2,name:'Innkeeper',classId:2,params:[300,20,15,12,10,9,8,7]},
+   {id:3,name:'Guard',classId:2,params:[400,10,30,25,5,5,11,3]}];
+ w.$dataClasses=[null,{id:1,name:'Hero'},{id:2,name:'Villager'}];
+ w.$gameActors={_data:{3:npcLive}};
+ const list=api.list('npc');
+ assert.equal(JSON.stringify(list.map(row=>row[0])),'[2,3]');
+ assert.equal(JSON.stringify(list[0]),JSON.stringify([2,'Innkeeper',1,[300,20,15,12,10,9,8,7],'Villager']));
+ assert.equal(list[1][2],7);
+ assert.equal(list[1][3][0],50);
+ // database-backed NPC
+ assert.equal(api.apply('npc-stat',2,0,999,300),'done');
+ assert.equal(w.$dataActors[2].params[0],999);
+ assert.equal(api.apply('npc-stat',2,0,999,999),'unchanged');
+ // live NPC goes through the engine's own addParam
+ assert.equal(api.apply('npc-stat',3,2,80,52),'done');
+ assert.equal(npcLive.stats[2],80);
+ assert.equal(api.apply('npc-stat',3,2,80,80),'unchanged');
+ // party members are never in the list and never editable through it
+ assert.equal(api.apply('npc-stat',1,0,2,1),'done');
+ assert.equal(w.$dataActors[1].params[0],2);
+ // bounds
+ assert.equal(api.apply('npc-stat',2,8,10,0),'unavailable');
+ assert.equal(api.apply('npc-stat',2,0,-1,0),'unavailable');
+ assert.equal(api.apply('npc-stat',2,0,1000000,0),'unavailable');
+ assert.equal(api.apply('npc-stat',99,0,10,0),'unavailable');
 });

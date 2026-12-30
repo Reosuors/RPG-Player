@@ -403,6 +403,31 @@
         query.addEventListener('input',()=>{relationshipQuery=query.value;update();});sort.addEventListener('change',()=>{relationshipSort=sort.value;update();});update();
         const info=element('p',t('ⓘ Relationship systems differ by game. Only verified mappings can be edited.','ⓘ نظام العلاقات بيختلف من لعبة للثانية. التعديل بس للبيانات المرتبطة والمدعومة.'),'relation-note');body.append(info);
     }
+    const npcStats=[t('Max HP','الصحة القصوى'),t('Max MP','السحر الأقصى'),t('Attack','الهجوم'),t('Defense','الدفاع'),
+        t('Magic attack','الهجوم السحري'),t('Magic defense','الدفاع السحري'),t('Agility','الرشاقة'),t('Luck','الحظ')];
+    function npcCard(){
+        const panel=card(t('Non-playable characters','إحصائيات الشخصيات غير القابلة للعب'),'♟'), data=rows('npc');
+        if(!Array.isArray(data)||!data.length){
+            panel.append(element('p',t('No non-playable characters with editable stats in this game.','هاي اللعبة ما فيها شخصيات غير قابلة للعب بإحصائيات قابلة للتعديل.')));
+            return panel;
+        }
+        const who=element('select');who.setAttribute('aria-label',t('Character','الشخصية'));
+        for(const row of data){const op=element('option',limited(row[1],60)+(row[4]?' · '+limited(row[4],40):''));op.value=String(row[0]);who.append(op);}
+        const stat=element('select');stat.setAttribute('aria-label',t('Stat','الإحصائية'));
+        npcStats.forEach((label,index)=>{const op=element('option',label);op.value=String(index);stat.append(op);});
+        const value=field('number',t('Value','القيمة'),'');
+        const show=()=>{const row=data.find(r=>String(r[0])===who.value);if(row)value.value=String(row[3][Number(stat.value)]||0);};
+        who.addEventListener('change',show);stat.addEventListener('change',show);show();
+        panel.append(who,stat,value,button(t('✓ Apply','✓ طبّق'),()=>{
+            const row=data.find(r=>String(r[0])===who.value), wanted=Number(value.value);
+            if(!row||!integer(wanted,0,999999))return say(t('Enter a whole number from 0 to 999999.','اكتب عدداً صحيحاً من 0 إلى 999999.'));
+            const outcome=apply(row[1]+' · '+npcStats[Number(stat.value)],'npc-stat',row[0],Number(stat.value),wanted,row[3][Number(stat.value)]);
+            say(errors[outcome]||errors.unavailable);
+            if(outcome==='done')render();
+        }));
+        panel.append(element('p',t('Changes last for this session; the save file is only written when the game saves itself.','التغيير بيمشي لهالجلسة بس؛ ملف الحفظ ما بينكتب إلا لما اللعبة تحفظ.')),'npc-note');
+        return panel;
+    }
     function render(){
         if(!host)return;body.replaceChildren();ui.dataset.view=active;
         for(const b of ui.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',String(b.dataset.section===active));
@@ -421,7 +446,7 @@
             const journal=card(t('This session’s edits','سجل تعديلات الجلسة'),'↶');journal.append(button(t('Undo last safe edit','تراجع عن آخر تعديل آمن'),undo));
             for(const item of history)journal.append(element('div',item,'entry'));
             if(typeof window.PadPortHost?.cheatBackupExport==='function')journal.append(button(t('Export latest pre-edit backup','صدّر آخر نسخة قبل التعديل'),()=>window.PadPortHost.cheatBackupExport()));
-            body.append(edits,presetPanel(),journal);
+            body.append(edits,npcCard(),presetPanel(),journal);
         }
     }
     const controlSelector='button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled)';
