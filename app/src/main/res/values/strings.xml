@@ -398,4 +398,5 @@
     <string name="save_manager_restore_confirm">Restore the files from backup %1$s? A backup of the current state is written first.</string>
     <string name="save_manager_restored">%1$d files restored from the backup.</string>
     <string name="save_manager_no_backups">No backups for this game yet.</string>
+    <string name="save_manager_reset_confirm2">This makes the save folder match the game\'s original saves exactly: any file that is not part of the original set is removed (the autosave and any imported save included), and the .saves files are copied in. A full backup is written first, and you can bring it back with \"Restore a backup\".</string>
 </resources>

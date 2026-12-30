@@ -110,7 +110,7 @@ final class SaveManagerScreen {
 
     private void confirmReset(FolderSaveStore store) {
         new AlertDialog.Builder(activity).setTitle(R.string.save_manager_reset)
-            .setMessage(activity.getString(R.string.save_manager_reset_confirm))
+            .setMessage(activity.getString(R.string.save_manager_reset_confirm2))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.save_manager_reset, (d, w) ->
                 new Thread(() -> reset(store), "save-manager-reset").start())
@@ -123,20 +123,23 @@ final class SaveManagerScreen {
             store.refresh();
             File backup = FolderSaveStore.backup(activity, source.id, store.list(), store);
             String originalsId = FolderSaveStore.originalDir(activity, source.tree, source.rootDocumentId, source.prefix);
-            int copied = 0;
+            // Read the original set first, then empty the folder and copy it back in, so the result
+            // matches the original set exactly: nothing left over from an import or a restore.
+            java.util.Map<String, byte[]> originals = new LinkedHashMap<>();
             if (originalsId != null) {
-                // The saves that shipped with the game go back exactly as they are.
-                FolderSaveStore originals = new FolderSaveStore(activity, source.tree, originalsId);
-                originals.refresh();
-                for (String name : originals.list()) {
-                    byte[] data = originals.read(name);
-                    if (data == null) continue;
-                    store.write(name, data);
-                    copied++;
+                FolderSaveStore from = new FolderSaveStore(activity, source.tree, originalsId);
+                from.refresh();
+                for (String name : from.list()) {
+                    byte[] data = from.read(name);
+                    if (data != null) originals.put(name, data);
                 }
-            } else {
-                // No shipped saves: leave the folder empty, like a game that was never played.
-                for (String name : new ArrayList<>(store.list())) store.delete(name);
+            }
+            for (String name : new ArrayList<>(store.list())) store.delete(name);
+            store.refresh();
+            int copied = 0;
+            for (java.util.Map.Entry<String, byte[]> entry : originals.entrySet()) {
+                store.write(entry.getKey(), entry.getValue());
+                copied++;
             }
             store.refresh();
             result = activity.getString(R.string.save_manager_reset_done)

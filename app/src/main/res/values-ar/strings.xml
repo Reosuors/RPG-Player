@@ -397,4 +397,5 @@
     <string name="save_manager_restore_confirm">نرجع الملفات من النسخة الاحتياطية %1$s؟ نعمل نسخة من الوضع الحالي أول.</string>
     <string name="save_manager_restored">انرجعت %1$d ملفات من النسخة الاحتياطية.</string>
     <string name="save_manager_no_backups">ما في نسخ احتياطية لهذه اللعبة.</string>
+    <string name="save_manager_reset_confirm2">هذا يخلي مجلد الحفظ يطابق حفظات اللعبة الأصلية بالضبط: يمسح أي ملف مو من الأصل (بما فيها الحفظة التلقائية وأي حفظة مستوردة) وينسخ ملفات .saves مكانها. نعمل نسخة احتياطية كاملة قبل التغيير، وتقدر ترجعها من «استرجاع نسخة احتياطية».</string>
 </resources>
