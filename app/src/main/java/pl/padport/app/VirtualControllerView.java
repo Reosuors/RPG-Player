@@ -14,6 +14,7 @@ final class VirtualControllerView extends View {
     private final ControllerHub hub;
     private final VirtualPadState state;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private VirtualPadLayout layout;
     private String gameId;
     private PadLayoutConfig override;
@@ -87,11 +88,15 @@ final class VirtualControllerView extends View {
         super.onDraw(canvas);if(layout==null)return;
         float u=layout.unit,cx=layout.dpadX,cy=layout.dpadY,r=layout.dpadRadius;
         float a=r/66f; // arrow geometry follows the dpad scale
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xd2221c34);
-        canvas.drawCircle(cx,cy,r,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*u);paint.setColor(0xafaf99f5);
-        canvas.drawCircle(cx,cy,r,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(0xb4af99f5);canvas.drawCircle(cx,cy,5*a,paint);
+        // The pad: a deep violet disc with a lit rim, like the reference's crystal ring.
+        paint.setShader(new android.graphics.RadialGradient(cx,cy,r,new int[]{0xFF3A2468,0xFF241344,0xFF150B28},null,android.graphics.Shader.TileMode.CLAMP));
+        paint.setStyle(Paint.Style.FILL);canvas.drawCircle(cx,cy,r,paint);paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2.4f*u);paint.setColor(0xE6B98CF0);canvas.drawCircle(cx,cy,r,paint);
+        paint.setStrokeWidth(1.1f*u);paint.setColor(0x77E3CBFF);canvas.drawCircle(cx,cy,r-4.5f*u,paint);
+        // Moon at the centre instead of a dot.
+        paint.setStyle(Paint.Style.FILL);paint.setColor(0xFFF4E9FF);
+        canvas.drawCircle(cx-1.2f*a,cy,7.2f*a,paint);
+        paint.setColor(0xFF2A1850);canvas.drawCircle(cx+3.2f*a,cy-1.4f*a,6.4f*a,paint);
         drawButton(canvas,new VirtualPadLayout.Button("↑",12,cx-21*a,cy-64*a,cx+21*a,cy-22*a,true),u);
         drawButton(canvas,new VirtualPadLayout.Button("↓",13,cx-21*a,cy+22*a,cx+21*a,cy+64*a,true),u);
         drawButton(canvas,new VirtualPadLayout.Button("←",14,cx-64*a,cy-21*a,cx-22*a,cy+21*a,true),u);
@@ -101,12 +106,23 @@ final class VirtualControllerView extends View {
     private void drawButton(Canvas canvas,VirtualPadLayout.Button button,float unit){
         boolean down=state.button(button.index())>.5f;
         float radius=button.round()?Math.min(button.right()-button.left(),button.bottom()-button.top())/2:9*unit;
-        paint.setStyle(Paint.Style.FILL);paint.setColor(down?0xf4ae98f8:0xd5221c34);
+        float cx=button.centerX(),cy=button.centerY();
+        // Soft bloom under the button.
+        glowPaint.setColor(down?0x88C9A6FF:0x4CA675FF);
+        glowPaint.setMaskFilter(new android.graphics.BlurMaskFilter(7*unit,android.graphics.BlurMaskFilter.Blur.NORMAL));
+        canvas.drawRoundRect(button.left(),button.top(),button.right(),button.bottom(),radius,radius,glowPaint);
+        glowPaint.setMaskFilter(null);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new android.graphics.RadialGradient(cx,cy,Math.max(radius,1f),
+            down?new int[]{0xFFF0E2FF,0xFF9A5CE0,0xFF3E2170}:new int[]{0xFFC9A6FF,0xFF6A38B8,0xFF241343},
+            null,android.graphics.Shader.TileMode.CLAMP));
         canvas.drawRoundRect(button.left(),button.top(),button.right(),button.bottom(),radius,radius,paint);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.5f*unit);paint.setColor(down?0xffdacbff:0xb9af99f5);
+        paint.setShader(null);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f*unit);paint.setColor(down?0xFFFFFFFF:0xD2D3B4FF);
         canvas.drawRoundRect(button.left(),button.top(),button.right(),button.bottom(),radius,radius,paint);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(down?0xff221c34:0xfffaf5ff);
-        paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextSize((button.label().length()>2?11:18)*unit);paint.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(button.label(),button.centerX(),button.centerY()-(paint.ascent()+paint.descent())/2,paint);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(down?0xFF2A1850:0xFFFBF6FF);
+        paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        paint.setTextSize((button.label().length()>2?11:17)*unit);paint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(button.label(),cx,cy-(paint.ascent()+paint.descent())/2,paint);
     }
 }
